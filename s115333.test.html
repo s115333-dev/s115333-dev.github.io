@@ -1,0 +1,1746 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>鬼阿嬤：老宅</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700;900&display=swap');
+
+    * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #030304; color: #ddd;
+      font-family: 'Noto Serif TC', 'Microsoft JhengHei', serif;
+    }
+
+    #game-canvas { display: block; width: 100%; height: 100%; }
+
+    /* 電影暗角 */
+    #vignette {
+      position: fixed; inset: 0; pointer-events: none; z-index: 5;
+      background: radial-gradient(circle at center, transparent 40%, rgba(0,0,0,0.72) 84%, rgba(0,0,0,0.95) 100%);
+    }
+
+    /* 膠片微粒噪點 */
+    #grain {
+      position: fixed; inset: 0; pointer-events: none; z-index: 6; opacity: 0.085;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.85'/%3E%3C/svg%3E");
+    }
+
+    /* 危險暗紅心跳遮罩 */
+    #danger-overlay {
+      position: fixed; inset: 0; pointer-events: none; z-index: 7; opacity: 0;
+      background: radial-gradient(circle at center, transparent 30%, rgba(140,0,0,0.68) 100%);
+      transition: opacity 0.14s ease;
+    }
+
+    /* 衣櫃門縫遮罩 */
+    #hide-wardrobe-overlay {
+      position: fixed; inset: 0; pointer-events: none; z-index: 8; display: none;
+      background: linear-gradient(
+        90deg,
+        rgba(3,2,2,0.98) 0%,
+        rgba(6,4,3,0.96) 29%,
+        transparent 32%,
+        transparent 46%,
+        rgba(6,4,3,0.97) 48.5%,
+        rgba(6,4,3,0.97) 51.5%,
+        transparent 54%,
+        transparent 68%,
+        rgba(6,4,3,0.96) 71%,
+        rgba(3,2,2,0.98) 100%
+      );
+    }
+
+    /* 桌底陰影遮罩 */
+    #hide-table-overlay {
+      position: fixed; inset: 0; pointer-events: none; z-index: 8; display: none;
+      background: linear-gradient(
+        180deg,
+        rgba(4,3,2,0.98) 0%,
+        rgba(6,4,3,0.95) 35%,
+        transparent 44%,
+        transparent 82%,
+        rgba(0,0,0,0.88) 100%
+      );
+    }
+
+    /* HUD */
+    #hud {
+      position: fixed; inset: 0; pointer-events: none; z-index: 12; display: none;
+    }
+    #crosshair {
+      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      width: 5px; height: 5px; border-radius: 50%;
+      background: rgba(255,255,255,0.48); box-shadow: 0 0 6px rgba(0,0,0,0.95);
+      transition: transform 0.14s ease, background 0.14s ease;
+    }
+    #crosshair.active {
+      transform: translate(-50%, -50%) scale(2.1);
+      background: rgba(255,214,130,0.95);
+      box-shadow: 0 0 10px rgba(255,200,100,0.8);
+    }
+    #prompt {
+      position: absolute; left: 50%; top: 58%; transform: translateX(-50%);
+      font-size: 16px; letter-spacing: 2px; color: #f4e7ce;
+      background: rgba(0,0,0,0.68); border: 1px solid rgba(200,160,90,0.45);
+      padding: 6px 16px; border-radius: 4px;
+      text-shadow: 0 2px 6px #000;
+      opacity: 0; transition: opacity 0.15s ease;
+    }
+    #toast {
+      position: absolute; left: 50%; top: 22%; transform: translateX(-50%);
+      font-size: 15px; letter-spacing: 2.5px; color: #f2c9c9;
+      background: rgba(15,4,4,0.8); border: 1px solid rgba(160,40,40,0.55);
+      padding: 7px 18px; border-radius: 4px;
+      opacity: 0; transition: opacity 0.25s ease;
+    }
+    #hud-top-left {
+      position: absolute; top: 20px; left: 24px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .bar-wrap {
+      display: flex; align-items: center; gap: 10px;
+      font-size: 13px; letter-spacing: 1.5px; color: #cfc6b2;
+      text-shadow: 0 1px 4px #000;
+    }
+    .bar-bg {
+      width: 148px; height: 7px; border-radius: 2px;
+      background: rgba(18,18,18,0.85); border: 1px solid rgba(190,170,135,0.35);
+      overflow: hidden;
+    }
+    #battery-fill {
+      width: 100%; height: 100%;
+      background: linear-gradient(90deg, #b89858, #f0da9e);
+      transition: width 0.15s linear, background 0.2s;
+    }
+    #key-status {
+      font-size: 14px; letter-spacing: 1.5px; color: #dfc076;
+      text-shadow: 0 1px 4px #000;
+    }
+    #hide-badge {
+      display: none; width: fit-content;
+      font-size: 12px; letter-spacing: 2px; color: #ffd996;
+      background: rgba(40,25,8,0.8); border: 1px solid rgba(200,150,70,0.5);
+      padding: 3px 10px; border-radius: 3px;
+    }
+    #hud-top-right {
+      position: absolute; top: 18px; right: 22px; pointer-events: auto;
+      display: flex; gap: 10px;
+    }
+    .hud-btn {
+      background: rgba(15,15,15,0.78); color: #ccc;
+      border: 1px solid rgba(200,180,150,0.32); border-radius: 3px;
+      padding: 6px 14px; font-size: 13px; letter-spacing: 1.5px;
+      cursor: pointer; font-family: inherit; transition: all 0.2s;
+    }
+    .hud-btn:hover { background: rgba(95,20,20,0.75); color: #fff; border-color: #c55; }
+    #controls-hint {
+      position: absolute; bottom: 18px; left: 24px;
+      font-size: 12px; color: rgba(210,200,185,0.55); letter-spacing: 1px;
+      text-shadow: 0 1px 3px #000;
+    }
+    #lock-hint {
+      position: fixed; bottom: 52px; left: 50%; transform: translateX(-50%);
+      z-index: 15; display: none; pointer-events: none;
+      font-size: 12px; letter-spacing: 1.5px; color: #e2d6c3;
+      background: rgba(0,0,0,0.75); border: 1px solid rgba(180,160,130,0.35);
+      padding: 5px 14px; border-radius: 3px;
+    }
+
+    /* 選單覆蓋層 */
+    .screen {
+      position: fixed; inset: 0; z-index: 25;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: rgba(4,4,5,0.92); backdrop-filter: blur(4px);
+    }
+    .screen h1 {
+      font-size: clamp(38px, 6.5vw, 70px); letter-spacing: 14px; color: #e2d8c9;
+      text-shadow: 0 0 30px rgba(155,15,15,0.85), 0 4px 12px #000;
+      margin-bottom: 14px; font-weight: 900;
+    }
+    .screen p.sub {
+      font-size: 14px; letter-spacing: 3px; color: #948675; margin-bottom: 42px;
+    }
+    .btn-group { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; }
+    .menu-btn {
+      padding: 14px 42px; font-size: 18px; letter-spacing: 4px; font-family: inherit;
+      color: #eee5d8; background: rgba(28,12,12,0.88);
+      border: 1px solid rgba(175,55,55,0.6); border-radius: 3px;
+      cursor: pointer; transition: all 0.22s ease;
+      box-shadow: 0 6px 22px rgba(0,0,0,0.8), inset 0 0 14px rgba(100,0,0,0.22);
+    }
+    .menu-btn:hover {
+      background: rgba(115,18,18,0.92); border-color: #e44;
+      color: #fff; transform: translateY(-2px);
+      box-shadow: 0 0 26px rgba(180,25,25,0.5);
+    }
+    .menu-btn:active { transform: translateY(0); }
+    .upload-label {
+      display: inline-flex; align-items: center; justify-content: center;
+      padding: 10px 26px; font-size: 14px; letter-spacing: 2px; font-family: inherit;
+      color: #d8c8b0; background: rgba(20,20,22,0.82);
+      border: 1px dashed rgba(190,155,110,0.55); border-radius: 3px;
+      cursor: pointer; transition: all 0.2s ease; margin-top: 16px;
+    }
+    .upload-label:hover { background: rgba(48,30,24,0.88); border-color: #e2b878; color: #fff; }
+    #upload-status {
+      font-size: 12px; letter-spacing: 1.5px; color: #a89984; margin-top: 8px;
+      min-height: 18px;
+    }
+
+    /* 全螢幕驚嚇畫面 */
+    #jumpscare {
+      position: fixed; inset: 0; z-index: 50; display: none;
+      background: #000; align-items: center; justify-content: center; overflow: hidden;
+    }
+    #scare-canvas { width: 100%; height: 100%; object-fit: cover; }
+    #jumpscare-flash {
+      position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none;
+    }
+    @keyframes shakeHard {
+      0% { transform: translate(0, 0) scale(1.04); }
+      15% { transform: translate(-22px, 14px) scale(1.09); }
+      30% { transform: translate(20px, -16px) scale(1.06); }
+      45% { transform: translate(-18px, -12px) scale(1.11); }
+      60% { transform: translate(24px, 18px) scale(1.05); }
+      75% { transform: translate(-14px, 16px) scale(1.1); }
+      90% { transform: translate(16px, -14px) scale(1.07); }
+      100% { transform: translate(0, 0) scale(1.04); }
+    }
+    .scare-shaking { animation: shakeHard 0.1s infinite; }
+  </style>
+</head>
+<body>
+
+  <canvas id="game-canvas"></canvas>
+  <div id="vignette"></div>
+  <div id="grain"></div>
+  <div id="danger-overlay"></div>
+  <div id="hide-wardrobe-overlay"></div>
+  <div id="hide-table-overlay"></div>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div id="crosshair"></div>
+    <div id="toast"></div>
+    <div id="prompt"></div>
+    <div id="hud-top-left">
+      <div class="bar-wrap">
+        <span>手電筒 (F)</span>
+        <div class="bar-bg"><div id="battery-fill"></div></div>
+        <span id="battery-pct">100%</span>
+      </div>
+      <div id="key-status">鑰匙：0 / 2</div>
+      <div id="hide-badge">躲藏中</div>
+    </div>
+    <div id="hud-top-right">
+      <button class="hud-btn" id="btn-pause-hud">暫停 (ESC)</button>
+      <button class="hud-btn" id="btn-restart-hud">重新開始</button>
+    </div>
+    <div id="controls-hint">WASD 移動 ｜ Shift 奔跑 ｜ 滑鼠 視角 ｜ F 手電筒 ｜ E 互動/躲藏 ｜ ESC 暫停</div>
+  </div>
+  <div id="lock-hint">點擊畫面鎖定滑鼠（或直接按住拖曳轉動視角）</div>
+
+  <!-- 開始畫面 -->
+  <div id="start-screen" class="screen">
+    <h1>鬼阿嬤：老宅</h1>
+    <p class="sub">WASD · 滑鼠 · F 手電筒 · E 互動 / 躲藏</p>
+    <div class="btn-group">
+      <button class="menu-btn" id="btn-start">開始遊戲</button>
+    </div>
+  </div>
+
+  <!-- 暫停畫面 -->
+  <div id="pause-screen" class="screen" style="display:none;">
+    <h1>已暫停</h1>
+    <div class="btn-group">
+      <button class="menu-btn" id="btn-resume">繼續遊戲</button>
+      <button class="menu-btn" id="btn-restart-pause">重新開始</button>
+    </div>
+  </div>
+
+  <!-- 結束畫面 -->
+  <div id="end-screen" class="screen" style="display:none;">
+    <h1 id="end-title">已逃脫</h1>
+    <p class="sub" id="end-sub"></p>
+    <div class="btn-group">
+      <button class="menu-btn" id="btn-restart-end">重新開始</button>
+    </div>
+  </div>
+
+  <!-- 全螢幕驚嚇畫面 -->
+  <div id="jumpscare">
+    <canvas id="scare-canvas" width="960" height="540"></canvas>
+    <div id="jumpscare-flash"></div>
+  </div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    /* =========================================================================
+     * 1. Web Audio API 程式合成恐怖音效引擎
+     * ========================================================================= */
+    let audioCtx = null;
+    let droneGain = null;
+    let buzzGain = null;
+
+    function initAudio() {
+      if (audioCtx) {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        return;
+      }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+
+      // 低頻環境壓迫音 (Drone)
+      const osc1 = audioCtx.createOscillator();
+      const osc2 = audioCtx.createOscillator();
+      const filter = audioCtx.createBiquadFilter();
+      droneGain = audioCtx.createGain();
+      osc1.type = 'sawtooth'; osc1.frequency.value = 36;
+      osc2.type = 'triangle'; osc2.frequency.value = 54.5;
+      filter.type = 'lowpass'; filter.frequency.value = 125;
+      droneGain.gain.value = 0.055;
+      osc1.connect(filter); osc2.connect(filter);
+      filter.connect(droneGain); droneGain.connect(audioCtx.destination);
+      osc1.start(); osc2.start();
+
+      // 電流滋滋聲 (Buzz)
+      const buzzOsc = audioCtx.createOscillator();
+      const buzzFilter = audioCtx.createBiquadFilter();
+      buzzGain = audioCtx.createGain();
+      buzzOsc.type = 'sawtooth'; buzzOsc.frequency.value = 120;
+      buzzFilter.type = 'bandpass'; buzzFilter.frequency.value = 280; buzzFilter.Q.value = 3;
+      buzzGain.gain.value = 0;
+      buzzOsc.connect(buzzFilter); buzzFilter.connect(buzzGain);
+      buzzGain.connect(audioCtx.destination);
+      buzzOsc.start();
+    }
+
+    function setBuzz(level) {
+      if (!audioCtx || !buzzGain) return;
+      buzzGain.gain.setTargetAtTime(level * 0.035, audioCtx.currentTime, 0.04);
+    }
+
+    function playStep(isSprint = false) {
+      if (!audioCtx || audioCtx.state !== 'running') return;
+      const t = audioCtx.currentTime;
+      const len = Math.floor(audioCtx.sampleRate * 0.09);
+      const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.24));
+      }
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = isSprint ? 340 : 230 + Math.random() * 80;
+      const g = audioCtx.createGain();
+      g.gain.value = isSprint ? 0.22 : 0.13;
+      src.connect(filter); filter.connect(g); g.connect(audioCtx.destination);
+      src.start(t);
+    }
+
+    function playClick(high = true) {
+      if (!audioCtx || audioCtx.state !== 'running') return;
+      const t = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(high ? 880 : 520, t);
+      osc.frequency.exponentialRampToValueAtTime(140, t + 0.045);
+      g.gain.setValueAtTime(0.08, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+      osc.connect(g); g.connect(audioCtx.destination);
+      osc.start(t); osc.stop(t + 0.055);
+    }
+
+    function playPickup() {
+      if (!audioCtx || audioCtx.state !== 'running') return;
+      const t = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(520, t);
+      osc.frequency.setValueAtTime(760, t + 0.08);
+      g.gain.setValueAtTime(0.14, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
+      osc.connect(g); g.connect(audioCtx.destination);
+      osc.start(t); osc.stop(t + 0.28);
+    }
+
+    function playCreak(locked = false) {
+      if (!audioCtx || audioCtx.state !== 'running') return;
+      const t = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      if (locked) {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(135, t);
+        osc.frequency.setValueAtTime(98, t + 0.08);
+        g.gain.setValueAtTime(0.11, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
+        osc.connect(g); g.connect(audioCtx.destination);
+        osc.start(t); osc.stop(t + 0.19);
+      } else {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(108, t);
+        osc.frequency.linearRampToValueAtTime(58, t + 0.55);
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'bandpass'; filter.frequency.value = 310; filter.Q.value = 5;
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.14, t + 0.08);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.58);
+        osc.connect(filter); filter.connect(g); g.connect(audioCtx.destination);
+        osc.start(t); osc.stop(t + 0.6);
+      }
+    }
+
+    function playWhisper() {
+      if (!audioCtx || audioCtx.state !== 'running') return;
+      const t = audioCtx.currentTime;
+      const len = Math.floor(audioCtx.sampleRate * 0.85);
+      const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * 0.5;
+      const src = audioCtx.createBufferSource(); src.buffer = buf;
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(850, t);
+      filter.frequency.linearRampToValueAtTime(1650, t + 0.35);
+      filter.frequency.linearRampToValueAtTime(650, t + 0.85);
+      filter.Q.value = 6;
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.16, t + 0.22);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.85);
+      src.connect(filter); filter.connect(g); g.connect(audioCtx.destination);
+      src.start(t);
+    }
+
+    function playHeartbeat(intensity) {
+      if (!audioCtx || audioCtx.state !== 'running') return;
+      const t = audioCtx.currentTime;
+      [0, 0.2].forEach((offset, i) => {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(i === 0 ? 62 : 50, t + offset);
+        osc.frequency.exponentialRampToValueAtTime(28, t + offset + 0.14);
+        g.gain.setValueAtTime(0.001, t + offset);
+        g.gain.linearRampToValueAtTime(0.28 * intensity, t + offset + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, t + offset + 0.17);
+        osc.connect(g); g.connect(audioCtx.destination);
+        osc.start(t + offset); osc.stop(t + offset + 0.19);
+      });
+    }
+
+    function playJumpscareSound() {
+      initAudio();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const t = audioCtx.currentTime;
+      [195, 290, 560, 820, 1280, 1680].forEach((f) => {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(f * 0.85, t);
+        osc.frequency.exponentialRampToValueAtTime(f * 1.48, t + 0.14);
+        osc.frequency.linearRampToValueAtTime(f * 0.58, t + 1.2);
+        g.gain.setValueAtTime(0.18, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 1.25);
+        osc.connect(g); g.connect(audioCtx.destination);
+        osc.start(t); osc.stop(t + 1.3);
+      });
+      const len = Math.floor(audioCtx.sampleRate * 1.15);
+      const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      const noise = audioCtx.createBufferSource(); noise.buffer = buf;
+      const ng = audioCtx.createGain(); ng.gain.value = 0.34;
+      noise.connect(ng); ng.connect(audioCtx.destination);
+      noise.start(t);
+    }
+
+    /* =========================================================================
+     * 2. 程序化寫實 PBR 貼圖 (Canvas)
+     * ========================================================================= */
+    function createPlasterTexture() {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#3c3730';
+      ctx.fillRect(0, 0, 512, 512);
+      // 斑駁剝落灰泥
+      for (let i = 0; i < 4200; i++) {
+        const x = Math.random() * 512, y = Math.random() * 512;
+        const r = Math.random() * 14 + 2;
+        const v = 32 + Math.floor(Math.random() * 38);
+        ctx.fillStyle = `rgba(${v},${v - 4},${v - 9},${Math.random() * 0.18})`;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      }
+      // 裂痕
+      ctx.strokeStyle = 'rgba(18,14,10,0.55)';
+      ctx.lineWidth = 1.5;
+      for (let i = 0; i < 14; i++) {
+        let x = Math.random() * 512, y = Math.random() * 440;
+        ctx.beginPath(); ctx.moveTo(x, y);
+        for (let s = 0; s < 6; s++) {
+          x += (Math.random() - 0.5) * 35;
+          y += Math.random() * 28;
+          ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+      // 垂直水漬
+      for (let i = 0; i < 18; i++) {
+        const x = Math.random() * 512;
+        const g = ctx.createLinearGradient(x, 0, x, 240 + Math.random() * 240);
+        g.addColorStop(0, 'rgba(16,13,9,0.58)');
+        g.addColorStop(1, 'rgba(16,13,9,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(x, 0, 12 + Math.random() * 26, 512);
+      }
+      // 底部踢腳板
+      ctx.fillStyle = '#1b1611';
+      ctx.fillRect(0, 468, 512, 44);
+      ctx.fillStyle = '#2d251d';
+      ctx.fillRect(0, 464, 512, 4);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createWoodFloorTexture() {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#281d14';
+      ctx.fillRect(0, 0, 512, 512);
+      const planks = 8;
+      const ph = 512 / planks;
+      for (let p = 0; p < planks; p++) {
+        const y = p * ph;
+        const shade = 32 + Math.floor(Math.random() * 18);
+        ctx.fillStyle = `rgb(${shade + 9},${shade},${shade - 8})`;
+        ctx.fillRect(0, y, 512, ph - 2);
+        for (let i = 0; i < 85; i++) {
+          ctx.strokeStyle = `rgba(12,8,4,${Math.random() * 0.28})`;
+          const ly = y + Math.random() * ph;
+          ctx.beginPath();
+          ctx.moveTo(0, ly);
+          ctx.bezierCurveTo(170, ly + (Math.random() - 0.5) * 8, 340, ly + (Math.random() - 0.5) * 8, 512, ly);
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#100a06';
+        ctx.fillRect(0, y + ph - 2, 512, 2);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(9, 9);
+      return tex;
+    }
+
+    function createCeilingTexture() {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#25221d';
+      ctx.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 1400; i++) {
+        const v = 20 + Math.floor(Math.random() * 24);
+        ctx.fillStyle = `rgba(${v},${v + 2},${v - 2},0.24)`;
+        ctx.fillRect(Math.random() * 256, Math.random() * 256, 12, 12);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(8, 8);
+      return tex;
+    }
+
+    function createDoorTexture(isExit = false) {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = isExit ? '#3e1a16' : '#2e2016';
+      ctx.fillRect(0, 0, 256, 512);
+      // 門板凹槽與金屬/木紋質感
+      ctx.strokeStyle = isExit ? '#612a22' : '#1b120b';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(24, 30, 208, 190);
+      ctx.strokeRect(24, 260, 208, 220);
+      // 門把
+      ctx.fillStyle = isExit ? '#a88444' : '#78633a';
+      ctx.beginPath(); ctx.arc(208, 260, 11, 0, Math.PI * 2); ctx.fill();
+      return new THREE.CanvasTexture(c);
+    }
+
+    function createGrannyFaceTexture() {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      // 蒼白偏灰底色與陰影
+      const grad = ctx.createRadialGradient(256, 250, 35, 256, 256, 260);
+      grad.addColorStop(0, '#c8beb4');
+      grad.addColorStop(0.62, '#9a9087');
+      grad.addColorStop(1, '#3e3834');
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, 512, 512);
+
+      // 毛孔、斑點與老人斑
+      for (let i = 0; i < 1600; i++) {
+        const x = Math.random() * 512, y = Math.random() * 512;
+        const r = Math.random() * 2.6 + 0.5;
+        ctx.fillStyle = Math.random() < 0.3
+          ? `rgba(68,54,46,${Math.random() * 0.24})`
+          : `rgba(45,40,36,${Math.random() * 0.14})`;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // 抬頭紋
+      ctx.strokeStyle = 'rgba(42,35,30,0.68)';
+      for (let i = 0; i < 5; i++) {
+        ctx.lineWidth = 2.8 + (i % 2);
+        ctx.beginPath();
+        ctx.moveTo(118, 95 + i * 20);
+        ctx.bezierCurveTo(195, 78 + i * 20, 315, 78 + i * 20, 394, 95 + i * 20);
+        ctx.stroke();
+      }
+      // 眉間皺紋
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(234, 152); ctx.lineTo(242, 185); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(278, 152); ctx.lineTo(270, 185); ctx.stroke();
+
+      // 深陷黑眼窩
+      [176, 336].forEach((ex, idx) => {
+        const eg = ctx.createRadialGradient(ex, 224, 14, ex, 224, 72);
+        eg.addColorStop(0, 'rgba(6,4,4,0.95)');
+        eg.addColorStop(0.58, 'rgba(24,18,16,0.78)');
+        eg.addColorStop(1, 'rgba(24,18,16,0)');
+        ctx.fillStyle = eg;
+        ctx.beginPath(); ctx.ellipse(ex, 224, 72, 62, idx === 0 ? 0.12 : -0.12, 0, Math.PI * 2); ctx.fill();
+
+        // 眼袋細紋
+        ctx.strokeStyle = 'rgba(35,28,24,0.72)'; ctx.lineWidth = 2.5;
+        for (let k = 0; k < 3; k++) {
+          ctx.beginPath();
+          ctx.arc(ex, 232 + k * 9, 44 + k * 6, 0.25, Math.PI - 0.25);
+          ctx.stroke();
+        }
+
+        // 異常巨大的漆黑空洞雙眼
+        ctx.fillStyle = '#040303';
+        ctx.beginPath();
+        ctx.ellipse(ex, 220, 42, 39, idx === 0 ? 0.08 : -0.08, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 微弱反光
+        ctx.fillStyle = 'rgba(235,240,250,0.42)';
+        ctx.beginPath(); ctx.ellipse(ex - 12, 206, 7, 4.5, -0.4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(235,240,250,0.18)';
+        ctx.beginPath(); ctx.arc(ex + 14, 232, 3.5, 0, Math.PI * 2); ctx.fill();
+      });
+
+      // 寬大老態鼻翼
+      const ng = ctx.createRadialGradient(256, 286, 6, 256, 294, 44);
+      ng.addColorStop(0, 'rgba(210,198,186,0.55)');
+      ng.addColorStop(1, 'rgba(42,34,28,0.48)');
+      ctx.fillStyle = ng;
+      ctx.beginPath(); ctx.ellipse(256, 288, 38, 28, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(18,12,10,0.88)';
+      ctx.beginPath(); ctx.ellipse(234, 296, 11, 7, 0.3, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(278, 296, 11, 7, -0.3, 0, Math.PI * 2); ctx.fill();
+
+      // 深邃法令紋
+      ctx.strokeStyle = 'rgba(38,28,24,0.82)'; ctx.lineWidth = 4.5;
+      ctx.beginPath(); ctx.moveTo(204, 286); ctx.quadraticCurveTo(156, 336, 160, 392); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(308, 286); ctx.quadraticCurveTo(356, 336, 352, 392); ctx.stroke();
+
+      // 大大上揚的詭異陰笑嘴型
+      ctx.fillStyle = '#180c0c';
+      ctx.beginPath();
+      ctx.moveTo(158, 350);
+      ctx.quadraticCurveTo(256, 424, 354, 350);
+      ctx.quadraticCurveTo(256, 384, 158, 350);
+      ctx.fill();
+
+      // 發黃齒列不全的牙齒
+      const teethPos = [194, 218, 240, 268, 296, 318];
+      teethPos.forEach((tx, idx) => {
+        if (idx === 3) return; // 缺牙
+        ctx.fillStyle = idx % 2 === 0 ? '#a89a6e' : '#8e8058';
+        ctx.fillRect(tx, 368 + (idx === 2 ? 4 : 0), 15, 13 + (idx % 2) * 3);
+      });
+
+      // 唇周陰影與嘴角裂紋
+      ctx.strokeStyle = 'rgba(32,18,16,0.9)'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(150, 344); ctx.quadraticCurveTo(256, 434, 362, 344); ctx.stroke();
+
+      return new THREE.CanvasTexture(c);
+    }
+
+    function createFloralDressTexture() {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      // 深酒紅／暗紅布料底色
+      ctx.fillStyle = '#3f0e11';
+      ctx.fillRect(0, 0, 512, 512);
+
+      // 細微織紋與做舊污漬
+      for (let i = 0; i < 2400; i++) {
+        ctx.fillStyle = Math.random() < 0.5
+          ? `rgba(20,4,6,${Math.random() * 0.25})`
+          : `rgba(85,24,28,${Math.random() * 0.16})`;
+        ctx.fillRect(Math.random() * 512, Math.random() * 512, 4, 4);
+      }
+
+      // 復古泛黃／米白小碎花
+      for (let i = 0; i < 82; i++) {
+        const fx = Math.random() * 512;
+        const fy = Math.random() * 512;
+        const petals = 5;
+        const pr = 5 + Math.random() * 4;
+        ctx.fillStyle = Math.random() < 0.6 ? 'rgba(208,194,162,0.58)' : 'rgba(182,162,124,0.48)';
+        for (let p = 0; p < petals; p++) {
+          const a = (p / petals) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.ellipse(fx + Math.cos(a) * pr, fy + Math.sin(a) * pr, 3.8, 2.5, a, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = 'rgba(115,82,48,0.65)';
+        ctx.beginPath(); ctx.arc(fx, fy, 2.4, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // 前襟開衩與舊鈕扣
+      ctx.strokeStyle = 'rgba(24,5,6,0.75)';
+      ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(256, 0); ctx.lineTo(256, 230); ctx.stroke();
+      [70, 125, 180].forEach(by => {
+        ctx.fillStyle = '#c4baa8';
+        ctx.beginPath(); ctx.arc(256, by, 7, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#4e4238'; ctx.lineWidth = 2; ctx.stroke();
+      });
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createCoupletTexture() {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#5c1412';
+      ctx.fillRect(0, 0, 256, 256);
+      ctx.strokeStyle = '#8b6a32'; ctx.lineWidth = 10;
+      ctx.strokeRect(14, 14, 228, 228);
+      ctx.fillStyle = '#18100d';
+      ctx.font = 'bold 148px serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.save();
+      ctx.translate(128, 128);
+      ctx.rotate(Math.PI);
+      ctx.fillText('福', 0, 0);
+      ctx.restore();
+      return new THREE.CanvasTexture(c);
+    }
+
+    /* =========================================================================
+     * 3. 場景與渲染器初始化 (純粹第一人稱視野，無任何手部或手電筒模型)
+     * ========================================================================= */
+    const canvas = document.getElementById('game-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 0.94;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x040405);
+    scene.fog = new THREE.FogExp2(0x050506, 0.088);
+
+    const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 60);
+    camera.rotation.order = 'YXZ';
+
+    // 純動態 SpotLight 手電筒光束 (無任何手部或手電筒 3D 模型)
+    const flashlight = new THREE.SpotLight(0xfff1d6, 3.8, 22, Math.PI / 5.2, 0.52, 1.35);
+    flashlight.castShadow = true;
+    flashlight.shadow.mapSize.set(1024, 1024);
+    flashlight.shadow.bias = -0.0008;
+    const flashTarget = new THREE.Object3D();
+    scene.add(flashlight);
+    scene.add(flashTarget);
+    flashlight.target = flashTarget;
+
+    const ambient = new THREE.AmbientLight(0x16171d, 0.4);
+    scene.add(ambient);
+
+    const wallMat = new THREE.MeshStandardMaterial({ map: createPlasterTexture(), roughness: 0.94, metalness: 0.04 });
+    const floorMat = new THREE.MeshStandardMaterial({ map: createWoodFloorTexture(), roughness: 0.88, metalness: 0.05 });
+    const ceilMat = new THREE.MeshStandardMaterial({ map: createCeilingTexture(), roughness: 0.96 });
+    const woodDarkMat = new THREE.MeshStandardMaterial({ color: 0x241911, roughness: 0.85, metalness: 0.08 });
+    const secretMat = new THREE.MeshStandardMaterial({ color: 0x2b1e14, roughness: 0.88 });
+    const exitDoorTex = createDoorTexture(true);
+
+    /* =========================================================================
+     * 4. 複雜大型老宅地圖 (1 格 = 3.2m)
+     * 0: 空氣, 1: 牆, 2: 出口大門, 3: 暗門書架, 4: 衣櫃, 5: 木桌,
+     * 6/7: 黃銅鑰匙, 8: 備用電池
+     * ========================================================================= */
+    const CELL = 3.2;
+    const WALL_H = 3.45;
+    const MAP = [
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+      [1,6,0,0,0,1,0,0,0,0,0,1,0,0,4,1,1],
+      [1,0,1,1,0,1,0,1,1,1,0,3,0,1,0,0,1],
+      [1,0,1,8,0,0,0,1,4,0,0,1,0,1,1,0,1],
+      [1,0,1,1,1,1,0,1,0,1,0,1,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,1,0,0,0,1,1,0,1],
+      [1,1,1,0,1,1,1,1,0,1,1,1,0,0,1,0,1],
+      [1,4,0,0,1,0,0,0,0,0,0,1,1,0,1,0,1],
+      [1,0,1,1,1,0,1,5,1,1,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,1,0,0,1,0,1,1,1,1,0,1],
+      [1,1,0,1,1,0,0,0,0,1,0,1,8,0,0,0,1],
+      [1,0,0,0,1,1,1,1,0,1,0,1,1,1,0,1,1],
+      [1,0,1,0,0,0,0,1,0,0,0,0,0,0,0,7,1],
+      [1,0,1,5,1,1,0,1,1,1,1,0,1,1,1,1,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1]
+    ];
+    const ROWS = MAP.length;
+    const COLS = MAP[0].length;
+
+    let colliders = [];
+    let interactables = [];
+    let flickerLights = [];
+    let dynamicMeshes = [];
+    let waypoints = [];
+
+    function gridToWorld(r, c) {
+      return new THREE.Vector3((c - COLS / 2 + 0.5) * CELL, 0, (r - ROWS / 2 + 0.5) * CELL);
+    }
+
+    function createKeyMesh() {
+      const g = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0xc9a84c, metalness: 0.85, roughness: 0.3, emissive: 0x3f2e08
+      });
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.025, 8, 16), mat);
+      ring.position.y = 0.12;
+      const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.28, 0.03), mat);
+      shaft.position.y = -0.05;
+      const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.04, 0.03), mat);
+      tooth.position.set(0.05, -0.14, 0);
+      g.add(ring, shaft, tooth);
+      return g;
+    }
+
+    function buildMap() {
+      dynamicMeshes.forEach(m => scene.remove(m));
+      flickerLights.forEach(l => scene.remove(l.light));
+      colliders = [];
+      interactables = [];
+      flickerLights = [];
+      dynamicMeshes = [];
+      waypoints = [];
+
+      const totalW = COLS * CELL, totalH = ROWS * CELL;
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(totalW, totalH), floorMat);
+      floor.rotation.x = -Math.PI / 2;
+      floor.receiveShadow = true;
+      scene.add(floor); dynamicMeshes.push(floor);
+
+      const ceil = new THREE.Mesh(new THREE.PlaneGeometry(totalW, totalH), ceilMat);
+      ceil.rotation.x = Math.PI / 2;
+      ceil.position.y = WALL_H;
+      scene.add(ceil); dynamicMeshes.push(ceil);
+
+      const wallGeo = new THREE.BoxGeometry(CELL, WALL_H, CELL);
+
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const val = MAP[r][c];
+          const pos = gridToWorld(r, c);
+
+          if (val === 1) {
+            const w = new THREE.Mesh(wallGeo, wallMat);
+            w.position.set(pos.x, WALL_H / 2, pos.z);
+            w.castShadow = true; w.receiveShadow = true;
+            scene.add(w); dynamicMeshes.push(w);
+            colliders.push({ x: pos.x, z: pos.z, hw: CELL / 2, hd: CELL / 2, active: true });
+          } else {
+            waypoints.push(pos.clone());
+          }
+
+          if (val === 2) {
+            const door = new THREE.Mesh(
+              new THREE.BoxGeometry(CELL * 0.94, WALL_H * 0.94, 0.25),
+              new THREE.MeshStandardMaterial({ map: exitDoorTex, roughness: 0.78 })
+            );
+            door.position.set(pos.x, WALL_H * 0.47, pos.z);
+            scene.add(door); dynamicMeshes.push(door);
+            const col = { x: pos.x, z: pos.z, hw: CELL / 2, hd: 0.35, active: true };
+            colliders.push(col);
+            interactables.push({
+              type: 'exit', pos: pos.clone(), mesh: door, col,
+              label: '[E] 出口大門（需要 2 把鑰匙）'
+            });
+          }
+
+          if (val === 3) {
+            const shelf = new THREE.Mesh(new THREE.BoxGeometry(CELL, WALL_H, CELL * 0.38), secretMat);
+            shelf.position.set(pos.x, WALL_H / 2, pos.z);
+            shelf.castShadow = true; shelf.receiveShadow = true;
+            scene.add(shelf); dynamicMeshes.push(shelf);
+            const col = { x: pos.x, z: pos.z, hw: CELL / 2, hd: CELL * 0.28, active: true };
+            colliders.push(col);
+            interactables.push({
+              type: 'secret', pos: pos.clone(), mesh: shelf, col, opened: false,
+              label: '[E] 推開奇怪的書架暗門'
+            });
+          }
+
+          if (val === 4) {
+            const g = new THREE.Group();
+            const body = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.38, 0.95), woodDarkMat);
+            body.position.y = 1.19; body.castShadow = true; body.receiveShadow = true;
+            const seam = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.2, 0.97), new THREE.MeshBasicMaterial({ color: 0x050302 }));
+            seam.position.y = 1.19;
+            g.add(body, seam);
+            g.position.copy(pos);
+            scene.add(g); dynamicMeshes.push(g);
+            interactables.push({
+              type: 'hide', hideStyle: 'wardrobe', pos: pos.clone(), hideHeight: 1.5, mesh: g,
+              label: '[E] 躲進舊衣櫃'
+            });
+          }
+
+          if (val === 5) {
+            const g = new THREE.Group();
+            const top = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.12, 1.25), woodDarkMat);
+            top.position.y = 0.92; top.castShadow = true;
+            g.add(top);
+            [[-0.88,-0.48],[0.88,-0.48],[-0.88,0.48],[0.88,0.48]].forEach(([lx, lz]) => {
+              const leg = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.92, 0.11), woodDarkMat);
+              leg.position.set(lx, 0.46, lz);
+              g.add(leg);
+            });
+            g.position.copy(pos);
+            scene.add(g); dynamicMeshes.push(g);
+            interactables.push({
+              type: 'hide', hideStyle: 'table', pos: pos.clone(), hideHeight: 0.54, mesh: g,
+              label: '[E] 躲到木桌底下'
+            });
+          }
+
+          if (val === 6 || val === 7) {
+            const key = createKeyMesh();
+            key.position.set(pos.x, 1.05, pos.z);
+            scene.add(key); dynamicMeshes.push(key);
+            interactables.push({
+              type: 'key', pos: pos.clone(), mesh: key, collected: false,
+              label: '[E] 拾取鏽蝕黃銅鑰匙'
+            });
+          }
+
+          if (val === 8) {
+            const bat = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.085, 0.085, 0.28, 10),
+              new THREE.MeshStandardMaterial({ color: 0xd4a442, roughness: 0.35, metalness: 0.72, emissive: 0x3b2a08 })
+            );
+            bat.rotation.z = Math.PI / 2;
+            bat.position.set(pos.x, 0.6, pos.z);
+            scene.add(bat); dynamicMeshes.push(bat);
+            interactables.push({
+              type: 'battery', pos: pos.clone(), mesh: bat, collected: false,
+              label: '[E] 拾取備用電池'
+            });
+          }
+        }
+      }
+
+      // 閃爍老舊吊燈
+      const lightSpots = [[2,4],[5,6],[8,11],[12,5],[14,8],[5,14],[10,14]];
+      lightSpots.forEach(([r, c], idx) => {
+        const p = gridToWorld(r, c);
+        const pl = new THREE.PointLight(0xffcf96, 1.1, 10, 1.8);
+        pl.position.set(p.x, WALL_H - 0.55, p.z);
+        scene.add(pl);
+        const bulb = new THREE.Mesh(
+          new THREE.SphereGeometry(0.075, 8, 8),
+          new THREE.MeshBasicMaterial({ color: 0xffe4b8 })
+        );
+        bulb.position.copy(pl.position);
+        scene.add(bulb); dynamicMeshes.push(bulb);
+        flickerLights.push({ light: pl, bulb, base: 0.95 + Math.random() * 0.4, seed: idx * 17.3 });
+      });
+
+      // 傳統老宅春聯裝飾 (倒貼「福」字，增加陰森老屋氛圍)
+      const coupletMat = new THREE.MeshStandardMaterial({ map: createCoupletTexture(), roughness: 0.9 });
+      const coupletSpots = [[14, 1, -CELL / 2 + 0.04], [8, 10, -CELL / 2 + 0.04]];
+      coupletSpots.forEach(([r, c, dz]) => {
+        const p = gridToWorld(r, c);
+        const cp = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.58), coupletMat);
+        cp.position.set(p.x, 2.05, p.z + dz);
+        cp.rotation.z = Math.PI / 4;
+        scene.add(cp); dynamicMeshes.push(cp);
+      });
+    }
+
+    /* =========================================================================
+     * 5. 寫實恐怖鬼阿嬤 3D 模型與 AI（「陰森老屋中的詭笑奶奶」）
+     * ========================================================================= */
+    let grandma = null;
+    let grandmaHeadGroup = null;
+    let customGrannyTexture = null;
+    let customGrannyImage = null;
+
+    function createGrandma() {
+      if (grandma) scene.remove(grandma);
+      const g = new THREE.Group();
+
+      if (customGrannyTexture) {
+        // 使用玩家上傳的「陰森老屋中的詭笑奶奶」原圖作為 3D 看板 (Sprite)
+        const spriteMat = new THREE.SpriteMaterial({
+          map: customGrannyTexture,
+          color: 0xffffff,
+          transparent: true,
+          fog: true
+        });
+        const sprite = new THREE.Sprite(spriteMat);
+        sprite.position.set(0, 1.15, 0);
+        sprite.scale.set(1.45, 1.95, 1);
+        g.add(sprite);
+        grandmaHeadGroup = null;
+      } else {
+        const dressMat = new THREE.MeshStandardMaterial({ map: createFloralDressTexture(), roughness: 0.92, metalness: 0.03 });
+        const skinMat = new THREE.MeshStandardMaterial({ color: 0xa89d94, roughness: 0.88, metalness: 0.02 });
+        const hairMat = new THREE.MeshStandardMaterial({ color: 0x8f8c88, roughness: 1.0, metalness: 0.0 });
+        const hairDarkMat = new THREE.MeshStandardMaterial({ color: 0x5c5956, roughness: 1.0 });
+        const faceMat = new THREE.MeshStandardMaterial({ map: createGrannyFaceTexture(), roughness: 0.82 });
+
+        // 深酒紅碎花短袖舊式洋裝（矮小老婦略微駝背）
+        const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.48, 1.05, 16), dressMat);
+        skirt.position.y = 0.525; skirt.castShadow = true;
+        g.add(skirt);
+
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.54, 0.34), dressMat);
+        torso.position.set(0, 1.18, 0.09);
+        torso.rotation.x = 0.28; // 明顯駝背前傾
+        torso.castShadow = true;
+        g.add(torso);
+
+        // 短袖
+        const sleeveGeo = new THREE.CylinderGeometry(0.11, 0.13, 0.24, 10);
+        const sleeveL = new THREE.Mesh(sleeveGeo, dressMat);
+        sleeveL.position.set(-0.37, 1.32, 0.12);
+        sleeveL.rotation.z = 0.22;
+        const sleeveR = new THREE.Mesh(sleeveGeo, dressMat);
+        sleeveR.position.set(0.37, 1.32, 0.12);
+        sleeveR.rotation.z = -0.22;
+        g.add(sleeveL, sleeveR);
+
+        // 垂在身側的枯瘦雙臂
+        const armGeo = new THREE.CylinderGeometry(0.055, 0.048, 0.62, 8);
+        const armL = new THREE.Mesh(armGeo, skinMat);
+        armL.position.set(-0.4, 0.96, 0.14);
+        armL.rotation.x = -0.08; armL.rotation.z = 0.08;
+        const armR = new THREE.Mesh(armGeo, skinMat);
+        armR.position.set(0.4, 0.96, 0.14);
+        armR.rotation.x = -0.08; armR.rotation.z = -0.08;
+        g.add(armL, armR);
+
+        // 頭部群組（明顯前傾與詭異微歪）
+        const headGroup = new THREE.Group();
+        headGroup.position.set(0, 1.54, 0.28);
+        headGroup.rotation.set(0.16, 0, -0.14);
+
+        // 蒼白詭笑臉龐（放大頭部比例增強壓迫感）
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 22, 22), faceMat);
+        head.rotation.y = -Math.PI / 2; // 讓貼圖正面朝向 +Z
+        headGroup.add(head);
+
+        // 灰白色毛躁捲曲短髮（由多簇雜亂蓬鬆髮球組成，包圍兩側與頭頂）
+        const curlGeo = new THREE.DodecahedronGeometry(0.11, 1);
+        for (let i = 0; i < 48; i++) {
+          const phi = Math.acos(-1 + (2 * i) / 48);
+          const theta = Math.sqrt(48 * Math.PI) * phi;
+          const px = 0.275 * Math.sin(phi) * Math.cos(theta);
+          const py = 0.285 * Math.cos(phi);
+          const pz = 0.275 * Math.sin(phi) * Math.sin(theta);
+          // 避開正面五官區域
+          if (pz > 0.12 && py < 0.14 && py > -0.18 && Math.abs(px) < 0.18) continue;
+          const curl = new THREE.Mesh(curlGeo, i % 3 === 0 ? hairDarkMat : hairMat);
+          const s = 0.72 + Math.random() * 0.58;
+          curl.scale.set(s, s * (0.9 + Math.random() * 0.35), s);
+          curl.position.set(px, py + 0.03, pz);
+          curl.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+          headGroup.add(curl);
+        }
+
+        g.add(headGroup);
+        grandmaHeadGroup = headGroup;
+      }
+
+      // 陰冷輪廓微光，讓暗處也能隱約看見詭笑臉龐與碎花衣
+      const eerie = new THREE.PointLight(0x9ca4b0, 0.62, 5.5);
+      eerie.position.set(0, 1.55, 0.72);
+      g.add(eerie);
+
+      scene.add(g);
+      grandma = g;
+    }
+
+    /* =========================================================================
+     * 6. 遊戲狀態、控制與 UI 綁定
+     * ========================================================================= */
+    const PLAYER_H = 1.68;
+    const PLAYER_R = 0.42;
+
+    let state = 'menu'; // menu, playing, paused, end
+    let keysDown = {};
+    let yaw = 0, pitch = 0;
+    let playerPos = new THREE.Vector3();
+    let battery = 100;
+    let flashlightOn = true;
+    let keysCollected = 0;
+    let hiding = false;
+    let hideSpot = null;
+    let preHidePos = new THREE.Vector3();
+    let bobTimer = 0;
+    let stepTimer = 0;
+    let heartbeatTimer = 0;
+    let elapsed = 0;
+
+    // 鬼阿嬤 AI
+    let gPos = new THREE.Vector3();
+    let gState = 'patrol';
+    let gTarget = null;
+    let gTeleportCd = 18;
+    let gAnim = 0;
+
+    // 滑鼠拖曳備用視角控制
+    let isDragging = false;
+    let lastMouseX = 0, lastMouseY = 0;
+
+    // DOM
+    const elHud = document.getElementById('hud');
+    const elStart = document.getElementById('start-screen');
+    const elPause = document.getElementById('pause-screen');
+    const elEnd = document.getElementById('end-screen');
+    const elCrosshair = document.getElementById('crosshair');
+    const elPrompt = document.getElementById('prompt');
+    const elToast = document.getElementById('toast');
+    const elBatteryFill = document.getElementById('battery-fill');
+    const elBatteryPct = document.getElementById('battery-pct');
+    const elKeyStatus = document.getElementById('key-status');
+    const elHideBadge = document.getElementById('hide-badge');
+    const elDanger = document.getElementById('danger-overlay');
+    const elHideWardrobe = document.getElementById('hide-wardrobe-overlay');
+    const elHideTable = document.getElementById('hide-table-overlay');
+    const elLockHint = document.getElementById('lock-hint');
+    const elJumpscare = document.getElementById('jumpscare');
+    const elScareFlash = document.getElementById('jumpscare-flash');
+
+    let toastTimer = null;
+    function showToast(msg) {
+      elToast.textContent = msg;
+      elToast.style.opacity = '1';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { elToast.style.opacity = '0'; }, 2100);
+    }
+
+    function checkCollision(nx, nz) {
+      for (let i = 0; i < colliders.length; i++) {
+        const c = colliders[i];
+        if (!c.active) continue;
+        if (Math.abs(nx - c.x) < c.hw + PLAYER_R && Math.abs(nz - c.z) < c.hd + PLAYER_R) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function resetGame() {
+      buildMap();
+      createGrandma();
+
+      const spawn = gridToWorld(14, 1);
+      playerPos.set(spawn.x, PLAYER_H, spawn.z);
+      yaw = -Math.PI / 2; pitch = 0;
+      battery = 100; flashlightOn = true;
+      keysCollected = 0;
+      hiding = false; hideSpot = null;
+      elapsed = 0;
+
+      const gSpawn = gridToWorld(1, 14);
+      gPos.set(gSpawn.x, 0, gSpawn.z);
+      grandma.position.copy(gPos);
+      gState = 'patrol';
+      gTarget = null;
+      gTeleportCd = 18;
+
+      elKeyStatus.textContent = '鑰匙：0 / 2';
+      elHideBadge.style.display = 'none';
+      elHideWardrobe.style.display = 'none';
+      elHideTable.style.display = 'none';
+      elDanger.style.opacity = '0';
+      elJumpscare.style.display = 'none';
+      elJumpscare.classList.remove('scare-shaking');
+    }
+
+    function requestLock() {
+      if (canvas.requestPointerLock) {
+        try { canvas.requestPointerLock(); } catch (_) {}
+      }
+    }
+
+    function startGame() {
+      initAudio();
+      resetGame();
+      state = 'playing';
+      elStart.style.display = 'none';
+      elPause.style.display = 'none';
+      elEnd.style.display = 'none';
+      elHud.style.display = 'block';
+      requestLock();
+    }
+
+    function pauseGame() {
+      if (state !== 'playing') return;
+      state = 'paused';
+      if (document.pointerLockElement) document.exitPointerLock();
+      elPause.style.display = 'flex';
+      elLockHint.style.display = 'none';
+    }
+
+    function resumeGame() {
+      if (state !== 'paused') return;
+      state = 'playing';
+      elPause.style.display = 'none';
+      requestLock();
+    }
+
+    /* =========================================================================
+     * 7. 互動系統 (E 鍵)
+     * ========================================================================= */
+    let activeInteract = null;
+
+    function updateInteractable() {
+      if (hiding) {
+        activeInteract = { type: 'unhide' };
+        elPrompt.textContent = '[E] 離開躲藏處';
+        elPrompt.style.opacity = '1';
+        elCrosshair.classList.remove('active');
+        return;
+      }
+
+      let best = null, bestDist = 3.1;
+      const lookDir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+
+      for (const item of interactables) {
+        if ((item.type === 'key' || item.type === 'battery') && item.collected) continue;
+        if (item.type === 'secret' && item.opened) continue;
+        const d = Math.hypot(playerPos.x - item.pos.x, playerPos.z - item.pos.z);
+        if (d < bestDist) {
+          const to = new THREE.Vector3(item.pos.x - playerPos.x, 0, item.pos.z - playerPos.z).normalize();
+          const flatLook = new THREE.Vector3(lookDir.x, 0, lookDir.z).normalize();
+          if (flatLook.dot(to) > 0.55) {
+            bestDist = d;
+            best = item;
+          }
+        }
+      }
+
+      activeInteract = best;
+      if (best) {
+        elPrompt.textContent = best.label;
+        elPrompt.style.opacity = '1';
+        elCrosshair.classList.add('active');
+      } else {
+        elPrompt.style.opacity = '0';
+        elCrosshair.classList.remove('active');
+      }
+    }
+
+    function triggerInteract() {
+      if (state !== 'playing' || !activeInteract) return;
+      const item = activeInteract;
+
+      if (item.type === 'unhide') {
+        hiding = false; hideSpot = null;
+        playerPos.copy(preHidePos);
+        elHideWardrobe.style.display = 'none';
+        elHideTable.style.display = 'none';
+        elHideBadge.style.display = 'none';
+        playCreak(false);
+        return;
+      }
+
+      if (item.type === 'hide') {
+        hiding = true; hideSpot = item;
+        preHidePos.copy(playerPos);
+        playerPos.set(item.pos.x, item.hideHeight, item.pos.z);
+        if (item.hideStyle === 'wardrobe') {
+          elHideWardrobe.style.display = 'block';
+        } else {
+          elHideTable.style.display = 'block';
+        }
+        elHideBadge.style.display = 'block';
+        playCreak(false);
+        showToast('屏住呼吸...');
+        return;
+      }
+
+      if (item.type === 'key') {
+        item.collected = true;
+        item.mesh.visible = false;
+        keysCollected++;
+        elKeyStatus.textContent = `鑰匙：${keysCollected} / 2`;
+        playPickup();
+        showToast(keysCollected >= 2 ? '已集齊鑰匙，快逃向出口大門！' : '取得鏽蝕黃銅鑰匙 (1/2)');
+        return;
+      }
+
+      if (item.type === 'battery') {
+        item.collected = true;
+        item.mesh.visible = false;
+        battery = Math.min(100, battery + 45);
+        playPickup();
+        showToast('已補充手電筒電量');
+        return;
+      }
+
+      if (item.type === 'secret') {
+        item.opened = true;
+        item.col.active = false;
+        item.mesh.position.x += CELL * 0.92;
+        playCreak(false);
+        showToast('暗門已推開');
+        return;
+      }
+
+      if (item.type === 'exit') {
+        if (keysCollected >= 2) {
+          state = 'end';
+          if (document.pointerLockElement) document.exitPointerLock();
+          elHud.style.display = 'none';
+          elEnd.style.display = 'flex';
+          document.getElementById('end-title').textContent = '逃脫成功';
+          const m = Math.floor(elapsed / 60), s = Math.floor(elapsed % 60);
+          document.getElementById('end-sub').textContent = `逃脫耗時：${m} 分 ${s} 秒`;
+        } else {
+          playCreak(true);
+          showToast(`出口已上鎖，還差 ${2 - keysCollected} 把鑰匙`);
+        }
+      }
+    }
+
+    /* =========================================================================
+     * 8. 全螢幕恐怖阿嬤臉部特寫 Jumpscare (高細節詭笑奶奶 + 深紅碎花衣)
+     * ========================================================================= */
+    function drawScareFace() {
+      const sc = document.getElementById('scare-canvas');
+      const ctx = sc.getContext('2d');
+      const w = sc.width, h = sc.height;
+      ctx.fillStyle = '#060303';
+      ctx.fillRect(0, 0, w, h);
+
+      if (customGrannyImage) {
+        // 使用玩家上傳的原圖滿版置中繪製 (cover)
+        const iw = customGrannyImage.naturalWidth || customGrannyImage.width;
+        const ih = customGrannyImage.naturalHeight || customGrannyImage.height;
+        const scale = Math.max(w / iw, h / ih);
+        const dw = iw * scale;
+        const dh = ih * scale;
+        ctx.drawImage(customGrannyImage, (w - dw) / 2, (h - dh) / 2, dw, dh);
+        return;
+      }
+
+      // 陰森老屋暗綠灰氛圍底光
+      const bg = ctx.createRadialGradient(w / 2, h / 2, 40, w / 2, h / 2, 520);
+      bg.addColorStop(0, '#362624');
+      bg.addColorStop(0.65, '#181412');
+      bg.addColorStop(1, '#020202');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+
+      // 下方深酒紅色小碎花短袖洋裝肩膀
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(w / 2, h + 25, 290, 210, 0, Math.PI, 0, false);
+      ctx.fillStyle = '#3f0e11';
+      ctx.fill();
+      for (let i = 0; i < 65; i++) {
+        const fx = w / 2 + (Math.random() - 0.5) * 480;
+        const fy = h - 10 - Math.random() * 145;
+        ctx.fillStyle = 'rgba(212,198,166,0.52)';
+        for (let p = 0; p < 5; p++) {
+          const a = (p / 5) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.arc(fx + Math.cos(a) * 5, fy + Math.sin(a) * 5, 2.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      // 鈕扣
+      ctx.fillStyle = '#c8bfb0';
+      ctx.beginPath(); ctx.arc(w / 2, h - 58, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(w / 2, h - 16, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      // 灰白色毛躁蓬鬆捲曲短髮 (臉龐後方)
+      ctx.save();
+      ctx.translate(w / 2, h / 2 - 20);
+      ctx.rotate(-0.08);
+      for (let i = 0; i < 72; i++) {
+        const angle = (i / 72) * Math.PI * 2;
+        const rx = 185 + Math.random() * 48;
+        const ry = 215 + Math.random() * 38;
+        const hx = Math.cos(angle) * rx;
+        const hy = Math.sin(angle) * ry;
+        if (hy > 145) continue;
+        ctx.fillStyle = i % 3 === 0 ? '#555250' : (i % 2 === 0 ? '#8c8984' : '#a8a49e');
+        ctx.beginPath();
+        ctx.arc(hx, hy, 22 + Math.random() * 18, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 蒼白偏灰、略微前傾的臉龐
+      const face = ctx.createRadialGradient(0, 10, 30, 0, 10, 220);
+      face.addColorStop(0, '#cfc5ba');
+      face.addColorStop(0.68, '#8d837b');
+      face.addColorStop(1, '#26211e');
+      ctx.fillStyle = face;
+      ctx.beginPath(); ctx.ellipse(0, 18, 178, 205, 0, 0, Math.PI * 2); ctx.fill();
+
+      // 老人斑與毛孔
+      for (let i = 0; i < 260; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const rad = Math.random() * 165;
+        ctx.fillStyle = `rgba(52,42,36,${Math.random() * 0.25})`;
+        ctx.beginPath(); ctx.arc(Math.cos(a) * rad, Math.sin(a) * rad + 15, Math.random() * 3 + 1, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // 抬頭紋
+      ctx.strokeStyle = 'rgba(40,34,30,0.72)';
+      for (let i = 0; i < 4; i++) {
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-105, -108 + i * 18);
+        ctx.quadraticCurveTo(0, -124 + i * 18, 105, -108 + i * 18);
+        ctx.stroke();
+      }
+
+      // 異常巨大的深陷黑眼窩與漆黑雙眼
+      [-76, 76].forEach((ex, idx) => {
+        const eg = ctx.createRadialGradient(ex, -20, 12, ex, -20, 68);
+        eg.addColorStop(0, 'rgba(4,2,2,0.98)');
+        eg.addColorStop(0.65, 'rgba(28,20,18,0.72)');
+        eg.addColorStop(1, 'rgba(28,20,18,0)');
+        ctx.fillStyle = eg;
+        ctx.beginPath(); ctx.ellipse(ex, -20, 68, 56, idx === 0 ? 0.1 : -0.1, 0, Math.PI * 2); ctx.fill();
+
+        ctx.fillStyle = '#030202';
+        ctx.beginPath(); ctx.ellipse(ex, -24, 42, 38, 0, 0, Math.PI * 2); ctx.fill();
+
+        // 微弱反光
+        ctx.fillStyle = 'rgba(240,245,255,0.45)';
+        ctx.beginPath(); ctx.ellipse(ex - 12, -38, 8, 5, -0.35, 0, Math.PI * 2); ctx.fill();
+      });
+
+      // 鼻翼
+      ctx.fillStyle = 'rgba(30,22,18,0.75)';
+      ctx.beginPath(); ctx.ellipse(-18, 48, 11, 7, 0.3, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(18, 48, 11, 7, -0.3, 0, Math.PI * 2); ctx.fill();
+
+      // 法令紋
+      ctx.strokeStyle = 'rgba(34,26,22,0.85)'; ctx.lineWidth = 4.5;
+      ctx.beginPath(); ctx.moveTo(-48, 42); ctx.quadraticCurveTo(-96, 86, -88, 134); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(48, 42); ctx.quadraticCurveTo(96, 86, 88, 134); ctx.stroke();
+
+      // 大大上揚的詭笑
+      ctx.fillStyle = '#120707';
+      ctx.beginPath();
+      ctx.moveTo(-88, 98);
+      ctx.quadraticCurveTo(0, 174, 88, 98);
+      ctx.quadraticCurveTo(0, 132, -88, 98);
+      ctx.fill();
+
+      // 發黃齒列不全
+      [-52, -28, -4, 24, 48].forEach((tx, idx) => {
+        if (idx === 3) return;
+        ctx.fillStyle = '#a8996e';
+        ctx.fillRect(tx, 118, 14, 15);
+      });
+      ctx.restore();
+    }
+
+    function triggerJumpscare() {
+      if (state !== 'playing') return;
+      state = 'end';
+      if (document.pointerLockElement) document.exitPointerLock();
+      elHud.style.display = 'none';
+      elHideWardrobe.style.display = 'none';
+      elHideTable.style.display = 'none';
+
+      drawScareFace();
+      elJumpscare.style.display = 'flex';
+      elJumpscare.classList.add('scare-shaking');
+      playJumpscareSound();
+
+      elScareFlash.style.opacity = '0.9';
+      setTimeout(() => { elScareFlash.style.opacity = '0'; }, 90);
+      setTimeout(() => { elScareFlash.style.opacity = '0.65'; }, 180);
+      setTimeout(() => { elScareFlash.style.opacity = '0'; }, 280);
+
+      setTimeout(() => {
+        elJumpscare.style.display = 'none';
+        elJumpscare.classList.remove('scare-shaking');
+        elEnd.style.display = 'flex';
+        document.getElementById('end-title').textContent = '被抓到了';
+        document.getElementById('end-sub').textContent = '';
+      }, 1350);
+    }
+
+    /* =========================================================================
+     * 9. 主迴圈
+     * ========================================================================= */
+    let lastTime = performance.now();
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (state === 'playing') {
+        elapsed += dt;
+
+        // 玩家移動
+        if (!hiding) {
+          const isSprint = keysDown['ShiftLeft'] || keysDown['ShiftRight'];
+          const spd = isSprint ? 5.9 : 3.55;
+          const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+          const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+          const move = new THREE.Vector3();
+          if (keysDown['KeyW']) move.add(forward);
+          if (keysDown['KeyS']) move.sub(forward);
+          if (keysDown['KeyD']) move.add(right);
+          if (keysDown['KeyA']) move.sub(right);
+
+          if (move.lengthSq() > 0) {
+            move.normalize().multiplyScalar(spd * dt);
+            if (!checkCollision(playerPos.x + move.x, playerPos.z)) playerPos.x += move.x;
+            if (!checkCollision(playerPos.x, playerPos.z + move.z)) playerPos.z += move.z;
+            bobTimer += dt * (isSprint ? 13 : 8);
+            stepTimer -= dt;
+            if (stepTimer <= 0) {
+              playStep(isSprint);
+              stepTimer = isSprint ? 0.31 : 0.52;
+            }
+          }
+        }
+
+        // 相機同步 (純粹第一人稱視野，無手部模型)
+        camera.position.copy(playerPos);
+        if (!hiding && (keysDown['KeyW'] || keysDown['KeyA'] || keysDown['KeyS'] || keysDown['KeyD'])) {
+          camera.position.y += Math.sin(bobTimer) * 0.042;
+        }
+        camera.rotation.y = yaw;
+        camera.rotation.x = pitch;
+
+        // 純光束手電筒跟隨相機
+        flashlight.position.copy(camera.position);
+        const lookVec = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+        flashTarget.position.copy(camera.position).addScaledVector(lookVec, 10);
+
+        // 手電筒電量
+        if (flashlightOn && battery > 0) {
+          battery = Math.max(0, battery - dt * 1.15);
+          if (battery === 0) flashlightOn = false;
+        }
+        const lowFlicker = battery < 16 && Math.random() < 0.22;
+        flashlight.intensity = flashlightOn ? (lowFlicker ? 0.5 : 3.8) : 0;
+        elBatteryFill.style.width = `${battery}%`;
+        elBatteryFill.style.background = battery < 20
+          ? 'linear-gradient(90deg, #911, #e44)'
+          : 'linear-gradient(90deg, #b89858, #f0da9e)';
+        elBatteryPct.textContent = `${Math.ceil(battery)}%`;
+
+        // 鬼阿嬤 AI
+        const dist = Math.hypot(gPos.x - playerPos.x, gPos.z - playerPos.z);
+        const detectRange = flashlightOn ? 11.8 : 7.5;
+        if (!hiding && dist < detectRange) {
+          gState = 'chase';
+        } else if (gState === 'chase' && (hiding || dist > 16)) {
+          gState = 'patrol';
+          gTarget = waypoints[Math.floor(Math.random() * waypoints.length)];
+        }
+
+        // 偶爾瞬移至玩家身後突襲
+        gTeleportCd -= dt;
+        if (gTeleportCd <= 0 && !hiding && dist > 11) {
+          gTeleportCd = 18 + Math.random() * 14;
+          const behind = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+          const tx = playerPos.x + behind.x * 5.0;
+          const tz = playerPos.z + behind.z * 5.0;
+          if (!checkCollision(tx, tz)) {
+            gPos.set(tx, 0, tz);
+            playWhisper();
+          }
+        }
+
+        const target = gState === 'chase' ? playerPos : (gTarget || waypoints[0]);
+        if (gState === 'patrol' && (!gTarget || Math.hypot(gPos.x - gTarget.x, gPos.z - gTarget.z) < 1.2)) {
+          gTarget = waypoints[Math.floor(Math.random() * waypoints.length)];
+        }
+        const gSpd = gState === 'chase' ? 4.15 : 2.15;
+        const dx = target.x - gPos.x, dz = target.z - gPos.z;
+        const dLen = Math.hypot(dx, dz) || 1;
+        gPos.x += (dx / dLen) * gSpd * dt;
+        gPos.z += (dz / dLen) * gSpd * dt;
+
+        gAnim += dt * (gState === 'chase' ? 14 : 6);
+        grandma.position.set(gPos.x, Math.abs(Math.sin(gAnim)) * 0.08, gPos.z);
+        grandma.rotation.y = Math.atan2(dx, dz);
+        grandma.rotation.z = Math.sin(gAnim * 0.7) * 0.085;
+        if (grandmaHeadGroup) {
+          grandmaHeadGroup.rotation.z = -0.14 + Math.sin(gAnim * 0.55) * 0.14;
+          grandmaHeadGroup.rotation.x = 0.16 + Math.cos(gAnim * 0.9) * 0.06;
+        }
+
+        // 危險心跳與暗紅遮罩
+        if (!hiding && dist < 12.5) {
+          const intensity = 1 - dist / 12.5;
+          elDanger.style.opacity = Math.min(0.9, intensity * 1.05).toFixed(2);
+          heartbeatTimer -= dt;
+          if (heartbeatTimer <= 0) {
+            playHeartbeat(intensity);
+            heartbeatTimer = Math.max(0.3, 0.95 - intensity * 0.62);
+          }
+        } else {
+          elDanger.style.opacity = '0';
+        }
+
+        // 閃爍吊燈與電流滋滋聲
+        const chaseBoost = gState === 'chase' ? 0.35 : 0;
+        let maxBuzz = 0;
+        flickerLights.forEach(fl => {
+          const n = Math.sin(now * 0.012 + fl.seed) * Math.sin(now * 0.037 + fl.seed);
+          const off = n > 0.78 - chaseBoost;
+          fl.light.intensity = off ? fl.base * 0.12 : fl.base;
+          fl.bulb.material.color.setHex(off ? 0x332211 : 0xffe4b8);
+          const ld = Math.hypot(playerPos.x - fl.light.position.x, playerPos.z - fl.light.position.z);
+          if (off && ld < 10) maxBuzz = Math.max(maxBuzz, 1 - ld / 10);
+        });
+        setBuzz(maxBuzz);
+
+        updateInteractable();
+
+        // 抓到玩家 -> 驚嚇
+        if (!hiding && dist < 1.35) {
+          triggerJumpscare();
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    /* =========================================================================
+     * 10. 事件監聽
+     * ========================================================================= */
+    window.addEventListener('keydown', (e) => {
+      keysDown[e.code] = true;
+      if (state === 'playing') {
+        if (e.code === 'KeyF') {
+          if (battery > 0) {
+            flashlightOn = !flashlightOn;
+            playClick(flashlightOn);
+          } else {
+            showToast('手電筒沒電了');
+          }
+        }
+        if (e.code === 'KeyE') triggerInteract();
+        if (e.code === 'Escape') pauseGame();
+      } else if (state === 'paused' && e.code === 'Escape') {
+        resumeGame();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => { keysDown[e.code] = false; });
+
+    window.addEventListener('mousemove', (e) => {
+      if (state !== 'playing') return;
+      if (document.pointerLockElement === canvas) {
+        yaw -= e.movementX * 0.0022;
+        pitch = Math.max(-Math.PI / 2.25, Math.min(Math.PI / 2.25, pitch - e.movementY * 0.0022));
+      } else if (isDragging) {
+        const dx = e.clientX - lastMouseX;
+        const dy = e.clientY - lastMouseY;
+        lastMouseX = e.clientX; lastMouseY = e.clientY;
+        yaw -= dx * 0.004;
+        pitch = Math.max(-Math.PI / 2.25, Math.min(Math.PI / 2.25, pitch - dy * 0.004));
+      }
+    });
+
+    canvas.addEventListener('mousedown', (e) => {
+      if (state !== 'playing') return;
+      if (document.pointerLockElement !== canvas) {
+        isDragging = true;
+        lastMouseX = e.clientX; lastMouseY = e.clientY;
+        requestLock();
+      }
+    });
+    window.addEventListener('mouseup', () => { isDragging = false; });
+
+    document.addEventListener('pointerlockchange', () => {
+      if (state === 'playing') {
+        elLockHint.style.display = document.pointerLockElement === canvas ? 'none' : 'block';
+      } else {
+        elLockHint.style.display = 'none';
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // 按鈕綁定
+    document.getElementById('btn-start').addEventListener('click', startGame);
+    document.getElementById('btn-pause-hud').addEventListener('click', pauseGame);
+    document.getElementById('btn-resume').addEventListener('click', resumeGame);
+    document.getElementById('btn-restart-hud').addEventListener('click', startGame);
+    document.getElementById('btn-restart-pause').addEventListener('click', startGame);
+    document.getElementById('btn-restart-end').addEventListener('click', startGame);
+
+    // 選取奶奶照片上傳
+    document.getElementById('granny-upload').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const statusEl = document.getElementById('upload-status');
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          customGrannyImage = img;
+          const tex = new THREE.Texture(img);
+          tex.needsUpdate = true;
+          customGrannyTexture = tex;
+          createGrandma();
+          statusEl.textContent = `已套用：${file.name}`;
+          statusEl.style.color = '#e6c580';
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    window.onload = () => {
+      buildMap();
+      createGrandma();
+      requestAnimationFrame(animate);
+    };
+  })();
+  </script>
+</body>
+</html>
