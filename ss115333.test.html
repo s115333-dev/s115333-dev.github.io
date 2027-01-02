@@ -1,1484 +1,1083 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>老宅驚魂：阿嬤 (寫實全身立牌版)</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;900&family=Inter:wght@400;600;800&display=swap');
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>阿嬤的老宅</title>
 
-        * {
-            user-select: none;
-            -webkit-user-select: none;
-            box-sizing: border-box;
-        }
+<style>
+* {
+    box-sizing: border-box;
+}
 
-        body {
-            margin: 0;
-            padding: 0;
-            background-color: #020202;
-            color: #e5e5e5;
-            font-family: 'Inter', 'Noto Serif TC', sans-serif;
-            overflow: hidden;
-            width: 100vw;
-            height: 100vh;
-        }
+html, body {
+    height: 100%;
+    margin: 0;
+    background: #090b10;
+    color: #e7d9be;
+    font-family: "Microsoft JhengHei", serif;
+}
 
-        #canvas-container {
-            position: fixed;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-            z-index: 1;
-        }
+button {
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    border: 1px solid #78644e;
+    background: #171716d9;
+    transition: .2s;
+}
 
-        .horror-title {
-            font-family: 'Noto Serif TC', serif;
-            text-shadow: 0 0 28px rgba(185, 28, 28, 0.92), 0 4px 12px rgba(0, 0, 0, 1);
-            letter-spacing: 0.14em;
-        }
+button:hover,
+button:focus-visible {
+    background: #4c302c;
+    border-color: #d1af78;
+}
 
-        .vignette {
-            pointer-events: none;
-            position: fixed;
-            inset: 0;
-            z-index: 10;
-            background: radial-gradient(circle at center, transparent 36%, rgba(0, 0, 0, 0.96) 100%);
-            transition: box-shadow 0.15s ease;
-        }
+button:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
 
-        .danger-pulse {
-            animation: heartbeatRed 0.54s infinite ease-in-out;
-        }
+.game {
+    height: 100dvh;
+    min-height: 480px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+}
 
-        @keyframes heartbeatRed {
-            0%, 100% { box-shadow: inset 0 0 70px rgba(153, 27, 27, 0.35); }
-            50% { box-shadow: inset 0 0 185px rgba(220, 38, 38, 0.85); }
-        }
+/* 場景 */
 
-        .crosshair {
-            position: fixed;
-            top: 50%;
-            left: 50%;
-            width: 6px;
-            height: 6px;
-            border-radius: 9999px;
-            background: rgba(255, 255, 255, 0.65);
-            border: 1px solid rgba(0, 0, 0, 0.85);
-            transform: translate(-50%, -50%);
-            pointer-events: none;
-            z-index: 15;
-            transition: transform 0.1s ease, background 0.1s ease;
-        }
+.scene {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    background: #171c24;
+}
 
-        .crosshair.interact {
-            transform: translate(-50%, -50%) scale(2.3);
-            background: rgba(251, 191, 36, 0.95);
-            box-shadow: 0 0 14px rgba(251, 191, 36, 0.9);
-        }
+.art {
+    position: absolute;
+    inset: 0;
+    background-image: url("rooms.png");
+    background-size: 200% 200%;
+    background-position: 0 0;
+    transition: filter .3s;
+    filter: brightness(.74) saturate(.75);
+}
 
-        .btn-horror {
-            background: linear-gradient(180deg, #450a0a 0%, #1c0404 100%);
-            border: 1px solid #991b1b;
-            box-shadow: 0 0 28px rgba(153, 27, 27, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.1);
-            transition: all 0.2s ease;
-        }
+.art.kitchen {
+    background-position: 100% 0;
+}
 
-        .btn-horror:hover {
-            background: linear-gradient(180deg, #7f1d1d 0%, #450a0a 100%);
-            box-shadow: 0 0 42px rgba(220, 38, 38, 0.85);
-            transform: translateY(-1px);
-        }
+.art.hall {
+    background-position: 0 100%;
+}
 
-        .scanlines {
-            pointer-events: none;
-            position: fixed;
-            inset: 0;
-            z-index: 9;
-            background: repeating-linear-gradient(
-                to bottom,
-                rgba(255, 255, 255, 0.015),
-                rgba(255, 255, 255, 0.015) 1px,
-                transparent 1px,
-                transparent 3px
-            );
-            opacity: 0.28;
-        }
-    </style>
+.art.bedroom {
+    background-position: 100% 100%;
+}
+
+.scene::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    box-shadow: inset 0 0 130px 45px #000c;
+    pointer-events: none;
+    z-index: 1;
+}
+
+/* 手電筒 */
+
+.flashlight {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 2;
+    background: radial-gradient(
+        ellipse 22% 30%
+        at var(--x, 50%) var(--y, 45%),
+        transparent 0%,
+        #08090b44 60%,
+        #030406c9 100%
+    );
+}
+
+/* 上方介面 */
+
+.top {
+    position: absolute;
+    z-index: 3;
+    top: 0;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding: 24px;
+    gap: 12px;
+    background: linear-gradient(#0a0b11d9, transparent);
+}
+
+.title {
+    letter-spacing: .17em;
+    font-size: 15px;
+    color: #bcaa92;
+}
+
+.location {
+    font-size: 26px;
+    font-weight: 700;
+    margin-top: 5px;
+    text-shadow: 0 2px 6px black;
+}
+
+.top button {
+    padding: 10px 14px;
+}
+
+.floor {
+    border: 1px solid #9b8465;
+    display: inline-block;
+    padding: 4px 9px;
+    margin-right: 6px;
+    font-family: monospace;
+    font-size: 15px;
+}
+
+/* 可互動物件 */
+
+.hotspots {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+}
+
+.hot {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    border: 1px solid #b7aa87;
+    border-radius: 50%;
+    width: 46px;
+    height: 46px;
+    background: #1b1917a8;
+    box-shadow: 0 0 0 6px #cdbd8219, 0 3px 14px #000b;
+    color: #f3ddb0;
+    font-size: 24px;
+    display: grid;
+    place-items: center;
+}
+
+.hot span {
+    position: absolute;
+    top: 50px;
+    white-space: nowrap;
+    font-size: 14px;
+    text-shadow: 0 2px 3px #000;
+    background: #100f0dc9;
+    padding: 5px 10px;
+    border: 1px solid #635647;
+}
+
+.hot:hover {
+    scale: 1.08;
+}
+
+/* 下方介面與背包 */
+
+.bottom {
+    position: relative;
+    z-index: 5;
+    background: #0b0b0e;
+    border-top: 1px solid #665344;
+    padding: 14px 24px;
+    display: grid;
+    grid-template-columns: 1fr 2fr 1fr;
+    gap: 18px;
+    align-items: center;
+}
+
+.small {
+    font-size: 12px;
+    letter-spacing: .13em;
+    color: #a79984;
+    margin-bottom: 6px;
+}
+
+.inv {
+    display: flex;
+    gap: 7px;
+}
+
+.slot {
+    height: 43px;
+    width: 43px;
+    display: grid;
+    place-items: center;
+    border: 1px solid #514b43;
+    background: #1c1a1a;
+    color: #d7b77a;
+    font-size: 22px;
+}
+
+.message {
+    line-height: 1.55;
+    font-size: 16px;
+    text-align: center;
+    min-height: 48px;
+    display: grid;
+    place-items: center;
+    color: #e5d8c1;
+}
+
+.nav {
+    display: flex;
+    justify-content: flex-end;
+    gap: 7px;
+    flex-wrap: wrap;
+}
+
+.nav button {
+    padding: 9px 12px;
+}
+
+/* 開始畫面、暫停畫面 */
+
+.overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 12;
+    background: #08090cce;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    backdrop-filter: blur(3px);
+}
+
+.overlay[hidden],
+.scare[hidden] {
+    display: none;
+}
+
+.panel {
+    width: min(510px, 100%);
+    padding: 35px 34px;
+    background: #141315;
+    border: 1px solid #715a48;
+    box-shadow: 0 15px 90px #000;
+    text-align: center;
+}
+
+.panel h1 {
+    font-size: clamp(38px, 7vw, 76px);
+    letter-spacing: .13em;
+    margin: 12px 0;
+    color: #ded1b0;
+    text-shadow: 3px 4px #492b26;
+}
+
+.panel h2 {
+    font-size: 28px;
+}
+
+.panel p {
+    line-height: 1.8;
+    color: #c4b5a1;
+}
+
+.panel button {
+    width: 100%;
+    padding: 13px;
+    margin-top: 9px;
+}
+
+.panel .muted {
+    font-size: 13px;
+    color: #978775;
+}
+
+/* Jump Scare */
+
+.scare {
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    background: #080708;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+}
+
+.scare img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    animation: lunge .42s cubic-bezier(.15, .8, .4, 1) forwards;
+    filter: contrast(1.3);
+}
+
+@keyframes lunge {
+    from {
+        transform: scale(.85) rotate(-2deg);
+    }
+    to {
+        transform: scale(1.18) rotate(1deg);
+    }
+}
+
+/* 樓層地圖 */
+
+.map {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin: 15px 0;
+}
+
+.map button {
+    margin: 0;
+}
+
+.map button.current {
+    border-color: #e0c08a;
+    color: #e0c08a;
+}
+
+.map small {
+    grid-column: 1 / -1;
+    text-align: left;
+    color: #ad987e;
+}
+
+.sound {
+    min-width: 80px;
+}
+
+/* 手機版 */
+
+@media (max-width: 650px) {
+    .top {
+        padding: 14px;
+    }
+
+    .location {
+        font-size: 20px;
+    }
+
+    .bottom {
+        padding: 10px 12px;
+        grid-template-columns: 1fr 1fr;
+        gap: 7px;
+    }
+
+    .message {
+        grid-row: 1;
+        grid-column: 1 / -1;
+        font-size: 14px;
+        min-height: 36px;
+    }
+
+    .nav button {
+        padding: 7px 9px;
+    }
+
+    .hot {
+        width: 38px;
+        height: 38px;
+        font-size: 20px;
+    }
+
+    .hot span {
+        top: 42px;
+        font-size: 12px;
+    }
+
+    .slot {
+        height: 34px;
+        width: 34px;
+    }
+
+    .scene::after {
+        box-shadow: inset 0 0 70px 18px #000a;
+    }
+}
+</style>
 </head>
+
 <body>
-    <!-- Three.js 3D 畫布 -->
-    <div id="canvas-container"></div>
-    <div class="scanlines"></div>
-    <div id="vignette" class="vignette"></div>
-    <div id="crosshair" class="crosshair hidden"></div>
 
-    <!-- HUD 介面 -->
-    <div id="hud" class="pointer-events-none fixed inset-0 z-20 hidden flex-col justify-between p-4 sm:p-6">
-        <div class="flex flex-wrap items-start justify-between gap-4">
-            <!-- 左上角：體力、棒球棍冷卻與手電筒 -->
-            <div class="flex flex-col gap-2.5 rounded-xl border border-neutral-800/80 bg-black/75 p-3.5 backdrop-blur-sm min-w-[245px]">
-                <div>
-                    <div class="mb-1 flex items-center justify-between text-[11px] font-semibold tracking-wider text-neutral-300">
-                        <span>體力 (SHIFT 衝刺)</span>
-                        <span id="stamina-text" class="text-amber-400">100%</span>
-                    </div>
-                    <div class="h-2 w-full overflow-hidden rounded-full bg-neutral-900 border border-neutral-700/70">
-                        <div id="stamina-bar" class="h-full w-full rounded-full bg-gradient-to-r from-amber-600 to-yellow-400 transition-all duration-75"></div>
-                    </div>
-                    <div id="exhausted-badge" class="mt-1 hidden text-[10px] font-bold text-red-400 animate-pulse">喘息中…無法衝刺</div>
-                </div>
+<main class="game" id="game">
 
-                <div class="border-t border-neutral-800/90 pt-2">
-                    <div class="flex items-center justify-between text-[11px] text-neutral-400 mb-0.5">
-                        <span>隱藏棒球棍</span>
-                        <span id="bat-badge" class="rounded px-1.5 py-0.5 text-[10px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-700/50">已刷新</span>
-                    </div>
-                    <div id="bat-detail" class="text-[11px] text-neutral-300">搜尋老宅角落紅白膠帶反光處…</div>
-                </div>
+    <section class="scene" id="scene">
 
-                <div class="border-t border-neutral-800/90 pt-2 flex items-center justify-between text-[11px]">
-                    <span class="text-neutral-400">手電筒 (F 切換)</span>
-                    <span id="flash-status" class="font-bold text-amber-300">開啟 · 100%</span>
+        <div class="art" id="art"></div>
+        <div class="flashlight" id="light"></div>
+
+        <header class="top">
+            <div>
+                <div class="title">阿嬤的老宅</div>
+
+                <div class="location">
+                    <span class="floor" id="floor">1F</span>
+                    <span id="location">客廳</span>
                 </div>
             </div>
 
-            <!-- 右上角：生存時間、擊飛次數、阿嬤狀態與格局 -->
-            <div class="flex flex-col items-end gap-1.5">
-                <div class="rounded-xl border border-neutral-800/80 bg-black/75 px-4 py-2 text-right backdrop-blur-sm">
-                    <div class="text-[10px] tracking-widest text-neutral-400 uppercase">生存時間</div>
-                    <div id="timer-text" class="text-xl font-mono font-bold text-neutral-100">00:00</div>
-                    <div class="text-[11px] text-neutral-400">擊飛阿嬤：<strong id="knock-count" class="text-red-400">0</strong> 次</div>
-                </div>
-                <div class="flex items-center gap-1.5">
-                    <span id="grandma-state-pill" class="rounded-md border border-neutral-700/80 bg-black/75 px-2.5 py-0.5 text-[11px] font-bold tracking-wider text-neutral-300">
-                        巡邏中
-                    </span>
-                    <span id="map-seed-label" class="rounded-md border border-neutral-800/70 bg-black/70 px-2.5 py-0.5 text-[11px] font-mono text-amber-200/90">
-                        格局 #01
-                    </span>
-                </div>
+            <div>
+                <button id="mute" class="sound">音效 開</button>
+                <button id="pause">暫停</button>
             </div>
+        </header>
+
+        <div id="spots" class="hotspots"></div>
+
+    </section>
+
+    <footer class="bottom">
+
+        <div>
+            <div class="small">隨身物品</div>
+            <div id="inventory" class="inv"></div>
         </div>
 
-        <!-- 底部提示 -->
-        <div class="flex flex-col items-center gap-2">
-            <div id="status-banner" class="hidden rounded-lg border border-red-800/80 bg-red-950/85 px-5 py-2 text-sm font-bold tracking-widest text-red-200 shadow-xl backdrop-blur-sm"></div>
-            <div id="pickup-hint" class="hidden rounded-lg border border-amber-500/80 bg-black/85 px-4 py-1.5 text-sm font-bold text-amber-300 shadow-lg">
-                按 <kbd class="rounded border border-amber-400/60 bg-amber-950 px-1.5 py-0.5 text-xs">E</kbd> 或 <kbd class="rounded border border-amber-400/60 bg-amber-950 px-1.5 py-0.5 text-xs">左鍵</kbd> 拾取棒球棍
-            </div>
-            <div class="rounded-full border border-neutral-800/60 bg-black/65 px-4 py-1 text-[11px] text-neutral-400 backdrop-blur-sm">
-                <strong class="text-neutral-200">WASD</strong> 移動 ·
-                <strong class="text-neutral-200">滑鼠 / 拖曳</strong> 轉視角 ·
-                <strong class="text-neutral-200">Shift</strong> 衝刺 ·
-                <strong class="text-neutral-200">F</strong> 手電筒 ·
-                <strong class="text-neutral-200">E</strong> 拾取 ·
-                <strong class="text-neutral-200">左鍵 / 空白</strong> 揮棒
-            </div>
+        <div class="message" id="message" aria-live="polite">
+            屋子裡一片寂靜。
         </div>
-    </div>
 
-    <!-- 開始畫面 -->
-    <div id="start-screen" class="fixed inset-0 z-30 flex items-center justify-center bg-black/92 p-4 backdrop-blur-sm overflow-y-auto">
-        <div class="w-full max-w-lg rounded-2xl border border-red-900/60 bg-neutral-950/95 p-6 sm:p-8 text-center shadow-[0_0_90px_rgba(0,0,0,1)]">
-            <div class="mb-1.5 text-xs font-bold tracking-[0.35em] text-red-500 uppercase">Realistic Full-Body Edition</div>
-            <h1 class="horror-title mb-2 text-3xl sm:text-5xl font-black text-neutral-100">老宅驚魂：阿嬤</h1>
-            <p class="mb-4 text-xs sm:text-sm leading-relaxed text-neutral-400">
-                <strong class="text-amber-300">寫實全身立牌版</strong>：從頭到腳完整呈現（花背心、碎花褲、黑拖鞋），<br>
-                徹底移除門縫後方人物，每次重生<strong class="text-red-400">隨機刷新老宅房間格局與出生點</strong>！
+        <div class="nav">
+            <button id="mapButton">樓層圖</button>
+            <button id="hintButton">提示</button>
+        </div>
+
+    </footer>
+
+    <div class="overlay" id="intro">
+        <div class="panel">
+
+            <div class="title">心理恐怖探索</div>
+
+            <h1>阿嬤的老宅</h1>
+
+            <p>
+                午夜醒來，大門從裡面鎖住了。
+                <br>
+                阿嬤應該早就睡了……對吧？
             </p>
 
-            <!-- 載入自訂阿嬤圖片（支援全身圖自動去背裁切，或特寫臉孔自動合成全身） -->
-            <div class="mb-4 rounded-xl border border-amber-700/50 bg-neutral-900/75 p-3.5 text-left">
-                <label for="grandma-img-input" class="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-amber-500/70 bg-amber-950/60 px-4 py-2.5 text-xs sm:text-sm font-bold text-amber-200 transition hover:bg-amber-900/70">
-                    <span>載入阿嬤圖片 (自動轉全身/去背)</span>
-                </label>
-                <input id="grandma-img-input" type="file" accept="image/*" class="hidden">
+            <button id="start">進入老宅</button>
 
-                <div class="mt-2.5 flex items-center justify-between gap-2 text-[11px]">
-                    <span id="img-load-status" class="text-neutral-400">目前使用：寫實全身預設貼圖 (花背心/花褲/黑拖鞋)</span>
-                    <button id="autoload-btn" type="button" class="rounded border border-neutral-700 bg-neutral-800 px-2 py-1 text-[10px] text-neutral-300 hover:bg-neutral-700 cursor-pointer">
-                        自動讀取同目錄圖片
-                    </button>
-                </div>
-                <p class="mt-1.5 text-[10px] text-neutral-500">
-                    支援 <strong>全身照</strong>（自動排除門縫後方人物並羽化）或 <strong>臉部特寫</strong>（自動合成至全身花背心軀幹）。
-                </p>
-            </div>
-
-            <div class="mb-5 grid grid-cols-2 gap-2 rounded-xl border border-neutral-800 bg-black/60 p-3.5 text-left text-xs text-neutral-300">
-                <div><span class="rounded bg-neutral-800 px-1.5 py-0.5 font-mono text-amber-300">WASD</span> 移動</div>
-                <div><span class="rounded bg-neutral-800 px-1.5 py-0.5 font-mono text-amber-300">Shift</span> 衝刺</div>
-                <div><span class="rounded bg-neutral-800 px-1.5 py-0.5 font-mono text-amber-300">滑鼠</span> 轉視角 (可拖曳)</div>
-                <div><span class="rounded bg-neutral-800 px-1.5 py-0.5 font-mono text-amber-300">F</span> 開關手電筒</div>
-                <div class="col-span-2 border-t border-neutral-800 pt-2 text-neutral-400">
-                    <span class="rounded bg-neutral-800 px-1.5 py-0.5 font-mono text-amber-300">E / 左鍵 / 空白</span> 拾取或揮棒擊飛（使用後 <strong class="text-amber-300">90 秒</strong> 隨機地點重新刷新）
-                </div>
-            </div>
-
-            <button id="start-btn" class="btn-horror w-full rounded-xl py-3.5 text-lg font-bold tracking-widest text-neutral-100 cursor-pointer">
-                進入隨機老宅
-            </button>
+            <p class="muted">
+                含突然出現的驚嚇畫面與音效。
+                音效可隨時關閉。
+            </p>
         </div>
     </div>
 
-    <!-- 結算畫面 -->
-    <div id="gameover-screen" class="fixed inset-0 z-30 hidden items-center justify-center bg-black/92 p-4 backdrop-blur-md">
-        <div class="w-full max-w-md rounded-2xl border border-red-800/80 bg-neutral-950 p-8 text-center shadow-[0_0_120px_rgba(220,38,38,0.45)]">
-            <div class="mb-2 text-xs font-bold tracking-[0.3em] text-red-500">她找到你了</div>
-            <h2 class="horror-title mb-2 text-4xl font-black text-red-500">你被阿嬤抓住了</h2>
-            <p class="mb-6 text-sm text-neutral-400">那雙圓睜的泛白瞳孔，是你最後看到的畫面…</p>
-
-            <div class="mb-6 grid grid-cols-2 gap-4 rounded-xl border border-neutral-800 bg-black/60 p-4">
-                <div>
-                    <div class="text-xs text-neutral-500">生存時間</div>
-                    <div id="final-time" class="mt-1 text-2xl font-mono font-bold text-neutral-100">00:00</div>
-                </div>
-                <div class="border-l border-neutral-800">
-                    <div class="text-xs text-neutral-500">擊飛阿嬤</div>
-                    <div id="final-knocks" class="mt-1 text-2xl font-mono font-bold text-amber-400">0</div>
-                </div>
-            </div>
-
-            <button id="restart-btn" class="btn-horror w-full rounded-xl py-3.5 text-base font-bold tracking-widest text-neutral-100 cursor-pointer">
-                刷新地圖並重生
-            </button>
-        </div>
+    <div class="overlay" id="modal" hidden>
+        <div class="panel" id="modalBody"></div>
     </div>
 
-    <script>
-        /**
-         * ============================================================================
-         * 1. Web Audio API 恐怖音效合成器
-         * ============================================================================
-         */
-        class HorrorAudio {
-            constructor() {
-                this.ctx = null;
-                this.enabled = false;
-                this.lastStep = 0;
-                this.lastGStep = 0;
-                this.lastHeart = 0;
-            }
-            init() {
-                if (this.ctx) {
-                    if (this.ctx.state === 'suspended') this.ctx.resume();
-                    return;
-                }
-                const AC = window.AudioContext || window.webkitAudioContext;
-                this.ctx = new AC();
-                this.enabled = true;
-                this.startAmbience();
-            }
-            startAmbience() {
-                const o1 = this.ctx.createOscillator();
-                const o2 = this.ctx.createOscillator();
-                const g = this.ctx.createGain();
-                const f = this.ctx.createBiquadFilter();
-                o1.type = 'sawtooth'; o1.frequency.value = 32;
-                o2.type = 'triangle'; o2.frequency.value = 48.5;
-                f.type = 'lowpass'; f.frequency.value = 80;
-                g.gain.value = 0.05;
-                o1.connect(f); o2.connect(f); f.connect(g); g.connect(this.ctx.destination);
-                o1.start(); o2.start();
-            }
-            playHeartbeat(intensity = 0.6) {
-                if (!this.enabled) return;
-                const now = this.ctx.currentTime;
-                const pulse = (off, freq, vol) => {
-                    const o = this.ctx.createOscillator();
-                    const g = this.ctx.createGain();
-                    o.type = 'sine';
-                    o.frequency.setValueAtTime(freq, now + off);
-                    o.frequency.exponentialRampToValueAtTime(24, now + off + 0.13);
-                    g.gain.setValueAtTime(vol * intensity, now + off);
-                    g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.19);
-                    o.connect(g); g.connect(this.ctx.destination);
-                    o.start(now + off); o.stop(now + off + 0.21);
-                };
-                pulse(0, 74, 0.38);
-                pulse(0.16, 56, 0.26);
-            }
-            playStep(isSprint = false, isGrandma = false, volFactor = 1) {
-                if (!this.enabled || volFactor <= 0.04) return;
-                const now = this.ctx.currentTime;
-                const len = Math.floor(this.ctx.sampleRate * 0.055);
-                const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
-                const d = buf.getChannelData(0);
-                for (let i = 0; i < len; i++) {
-                    d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.28));
-                }
-                const src = this.ctx.createBufferSource();
-                src.buffer = buf;
-                const f = this.ctx.createBiquadFilter();
-                f.type = 'bandpass';
-                f.frequency.value = isGrandma ? 290 : (isSprint ? 680 : 450);
-                f.Q.value = 1.6;
-                const g = this.ctx.createGain();
-                g.gain.value = (isGrandma ? 0.24 : (isSprint ? 0.15 : 0.08)) * volFactor;
-                src.connect(f); f.connect(g); g.connect(this.ctx.destination);
-                src.start(now);
-            }
-            playAlertScream() {
-                if (!this.enabled) return;
-                const now = this.ctx.currentTime;
-                const o1 = this.ctx.createOscillator();
-                const o2 = this.ctx.createOscillator();
-                const g = this.ctx.createGain();
-                const f = this.ctx.createBiquadFilter();
-                o1.type = 'sawtooth'; o2.type = 'square';
-                o1.frequency.setValueAtTime(260, now);
-                o1.frequency.exponentialRampToValueAtTime(880, now + 0.16);
-                o1.frequency.exponentialRampToValueAtTime(150, now + 0.65);
-                o2.frequency.setValueAtTime(295, now);
-                o2.frequency.exponentialRampToValueAtTime(820, now + 0.18);
-                f.type = 'bandpass'; f.frequency.value = 980;
-                g.gain.setValueAtTime(0.001, now);
-                g.gain.linearRampToValueAtTime(0.2, now + 0.04);
-                g.gain.exponentialRampToValueAtTime(0.001, now + 0.7);
-                o1.connect(f); o2.connect(f); f.connect(g); g.connect(this.ctx.destination);
-                o1.start(now); o2.start(now); o1.stop(now + 0.72); o2.stop(now + 0.72);
-            }
-            playPickup() {
-                if (!this.enabled) return;
-                const now = this.ctx.currentTime;
-                const o = this.ctx.createOscillator();
-                const g = this.ctx.createGain();
-                o.type = 'triangle';
-                o.frequency.setValueAtTime(300, now);
-                o.frequency.exponentialRampToValueAtTime(680, now + 0.13);
-                g.gain.setValueAtTime(0.22, now);
-                g.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
-                o.connect(g); g.connect(this.ctx.destination);
-                o.start(now); o.stop(now + 0.22);
-            }
-            playSwing() {
-                if (!this.enabled) return;
-                const now = this.ctx.currentTime;
-                const len = Math.floor(this.ctx.sampleRate * 0.16);
-                const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
-                const d = buf.getChannelData(0);
-                for (let i = 0; i < len; i++) {
-                    d[i] = (Math.random() * 2 - 1) * Math.sin((i / len) * Math.PI);
-                }
-                const src = this.ctx.createBufferSource();
-                src.buffer = buf;
-                const f = this.ctx.createBiquadFilter();
-                f.type = 'bandpass';
-                f.frequency.setValueAtTime(280, now);
-                f.frequency.exponentialRampToValueAtTime(980, now + 0.15);
-                const g = this.ctx.createGain();
-                g.gain.value = 0.28;
-                src.connect(f); f.connect(g); g.connect(this.ctx.destination);
-                src.start(now);
-            }
-            playBatHit() {
-                if (!this.enabled) return;
-                const now = this.ctx.currentTime;
-                const sub = this.ctx.createOscillator();
-                const sg = this.ctx.createGain();
-                sub.type = 'sine';
-                sub.frequency.setValueAtTime(175, now);
-                sub.frequency.exponentialRampToValueAtTime(26, now + 0.38);
-                sg.gain.setValueAtTime(0.78, now);
-                sg.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
-                sub.connect(sg); sg.connect(this.ctx.destination);
-                sub.start(now); sub.stop(now + 0.45);
+    <div class="scare" id="scare" hidden>
+        <img src="scare.png" alt="阿嬤突然出現">
+    </div>
 
-                const crack = this.ctx.createOscillator();
-                const cg = this.ctx.createGain();
-                crack.type = 'square';
-                crack.frequency.setValueAtTime(560, now);
-                crack.frequency.exponentialRampToValueAtTime(140, now + 0.14);
-                cg.gain.setValueAtTime(0.35, now);
-                cg.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-                crack.connect(cg); cg.connect(this.ctx.destination);
-                crack.start(now); crack.stop(now + 0.2);
-            }
-            playWallThud() {
-                if (!this.enabled) return;
-                const now = this.ctx.currentTime;
-                const o = this.ctx.createOscillator();
-                const g = this.ctx.createGain();
-                o.type = 'triangle';
-                o.frequency.setValueAtTime(105, now);
-                o.frequency.exponentialRampToValueAtTime(28, now + 0.2);
-                g.gain.setValueAtTime(0.38, now);
-                g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-                o.connect(g); g.connect(this.ctx.destination);
-                o.start(now); o.stop(now + 0.24);
-            }
-        }
-        const audio = new HorrorAudio();
+</main>
 
-        /**
-         * ============================================================================
-         * 2. 高解析度寫實材質紋理（水泥牆、磨石子、木紋、福字）
-         * ============================================================================
-         */
-        function makeWallTexture() {
-            const c = document.createElement('canvas');
-            c.width = 512; c.height = 512;
-            const ctx = c.getContext('2d');
-            ctx.fillStyle = '#5c5850';
-            ctx.fillRect(0, 0, 512, 512);
-            for (let i = 0; i < 520; i++) {
-                const x = Math.random() * 512, y = Math.random() * 512;
-                const r = 6 + Math.random() * 48;
-                ctx.fillStyle = Math.random() > 0.38
-                    ? `rgba(22, 20, 17, ${0.08 + Math.random() * 0.18})`
-                    : `rgba(128, 122, 110, ${0.05 + Math.random() * 0.12})`;
-                ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-            }
-            const grad = ctx.createLinearGradient(0, 290, 0, 512);
-            grad.addColorStop(0, 'rgba(18, 16, 13, 0)');
-            grad.addColorStop(1, 'rgba(10, 9, 7, 0.85)');
-            ctx.fillStyle = grad;
-            ctx.fillRect(0, 290, 512, 222);
-            ctx.strokeStyle = 'rgba(18, 16, 13, 0.68)';
-            ctx.lineWidth = 1.6;
-            for (let i = 0; i < 14; i++) {
-                let x = Math.random() * 512, y = Math.random() * 512;
-                ctx.beginPath(); ctx.moveTo(x, y);
-                for (let j = 0; j < 7; j++) {
-                    x += (Math.random() - 0.5) * 44;
-                    y += Math.random() * 38;
-                    ctx.lineTo(x, y);
-                }
-                ctx.stroke();
-            }
-            const tex = new THREE.CanvasTexture(c);
-            tex.wrapS = THREE.RepeatWrapping;
-            tex.wrapT = THREE.RepeatWrapping;
-            return tex;
+<script>
+
+const $ = id => document.getElementById(id);
+
+// =============================
+// 場景資料
+// =============================
+
+const scenes = {
+
+    living: {
+        name: "客廳",
+        floor: "1F",
+        art: "",
+        items: [
+            ["門", 49, 46, "exit", "↪"],
+            ["沙發", 23, 67, "sofa", "?"],
+            ["廚房", 64, 77, "kitchen", "›"],
+            ["上樓", 85, 30, "hall", "↑"]
+        ]
+    },
+
+    kitchen: {
+        name: "廚房",
+        floor: "1F",
+        art: "kitchen",
+        items: [
+            ["餐桌", 26, 66, "table", "?"],
+            ["櫃子", 78, 55, "cabinet", "?"],
+            ["回客廳", 48, 85, "living", "‹"]
+        ]
+    },
+
+    hall: {
+        name: "二樓走廊",
+        floor: "2F",
+        art: "hall",
+        items: [
+            ["相框", 22, 43, "portrait", "?"],
+            ["阿嬤房間", 72, 49, "bedroom", "›"],
+            ["下樓", 18, 82, "living", "↓"]
+        ]
+    },
+
+    bedroom: {
+        name: "阿嬤的房間",
+        floor: "2F",
+        art: "bedroom",
+        items: [
+            ["床頭櫃", 33, 58, "nightstand", "?"],
+            ["衣櫃", 77, 48, "wardrobe", "?"],
+            ["回走廊", 49, 85, "hall", "‹"]
+        ]
+    }
+};
+
+// =============================
+// 遊戲狀態
+// =============================
+
+let state;
+let started = false;
+let muted = false;
+let ctx;
+let ambience;
+let scaring = false;
+let complete = false;
+
+function reset() {
+    state = {
+        room: "living",
+        items: [],
+        steps: 0,
+        seen: new Set(),
+        triggered: false
+    };
+
+    complete = false;
+
+    render();
+
+    say("屋子裡一片寂靜。先找出大門的鑰匙。");
+}
+
+function say(text) {
+    $("message").textContent = text;
+}
+
+// =============================
+// 音效系統
+// =============================
+
+function audio() {
+
+    if (muted) return;
+
+    try {
+
+        if (!ctx) {
+            ctx = new (
+                window.AudioContext ||
+                window.webkitAudioContext
+            )();
         }
 
-        function makeFloorTexture() {
-            const c = document.createElement('canvas');
-            c.width = 512; c.height = 512;
-            const ctx = c.getContext('2d');
-            ctx.fillStyle = '#292724';
-            ctx.fillRect(0, 0, 512, 512);
-            for (let i = 0; i < 3200; i++) {
-                ctx.fillStyle = Math.random() > 0.5 ? 'rgba(98,94,88,0.34)' : 'rgba(12,11,10,0.54)';
-                ctx.fillRect(Math.random() * 512, Math.random() * 512, 1 + Math.random() * 2.5, 1 + Math.random() * 2.5);
-            }
-            ctx.strokeStyle = 'rgba(10, 9, 8, 0.78)';
-            ctx.lineWidth = 3;
-            for (let i = 0; i <= 512; i += 128) {
-                ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 512); ctx.stroke();
-                ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(512, i); ctx.stroke();
-            }
-            const tex = new THREE.CanvasTexture(c);
-            tex.wrapS = THREE.RepeatWrapping;
-            tex.wrapT = THREE.RepeatWrapping;
-            tex.repeat.set(12, 10);
-            return tex;
+        ctx.resume();
+
+        if (!ambience) {
+
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+
+            osc.type = "sine";
+            osc.frequency.value = 47;
+            gain.gain.value = .024;
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+
+            osc.start();
+
+            ambience = {
+                osc,
+                g: gain
+            };
         }
 
-        function makeWoodTexture() {
-            const c = document.createElement('canvas');
-            c.width = 256; c.height = 256;
-            const ctx = c.getContext('2d');
-            ctx.fillStyle = '#382416';
-            ctx.fillRect(0, 0, 256, 256);
-            for (let y = 0; y < 256; y += 3) {
-                ctx.fillStyle = `rgba(14, 8, 3, ${0.18 + Math.random() * 0.28})`;
-                ctx.fillRect(0, y, 256, 2);
-            }
-            return new THREE.CanvasTexture(c);
-        }
+    } catch (error) {
+        console.log("音效初始化失敗", error);
+    }
+}
 
-        function makeFuPosterTexture() {
-            const c = document.createElement('canvas');
-            c.width = 256; c.height = 256;
-            const ctx = c.getContext('2d');
-            ctx.clearRect(0, 0, 256, 256);
-            ctx.save();
-            ctx.translate(128, 128);
-            ctx.rotate(Math.PI / 4);
-            ctx.fillStyle = '#7f1d1d';
-            ctx.fillRect(-82, -82, 164, 164);
-            ctx.strokeStyle = '#a16207';
-            ctx.lineWidth = 4;
-            ctx.strokeRect(-72, -72, 144, 144);
-            ctx.restore();
-            ctx.fillStyle = '#110a08';
-            ctx.font = 'bold 108px "Noto Serif TC", serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText('福', 128, 134);
-            for (let i = 0; i < 48; i++) {
-                ctx.fillStyle = `rgba(20, 14, 12, ${0.18 + Math.random() * 0.3})`;
-                ctx.beginPath(); ctx.arc(Math.random() * 256, Math.random() * 256, 4 + Math.random() * 14, 0, Math.PI * 2); ctx.fill();
-            }
-            return new THREE.CanvasTexture(c);
-        }
+function effect(isScare = false) {
 
-        /**
-         * ============================================================================
-         * 3. 寫實「全身」阿嬤立牌貼圖生成器（頭到腳完整繪製，支援合成自訂臉部特寫）
-         * ============================================================================
-         */
-        function makeFullBodyGrandmaTexture(customFaceImg = null) {
-            const W = 512, H = 896;
-            const c = document.createElement('canvas');
-            c.width = W; c.height = H;
-            const ctx = c.getContext('2d');
-            ctx.clearRect(0, 0, W, H);
+    if (muted || !ctx) return;
 
-            // 1. 腳下微弱接地陰影
-            const footShadow = ctx.createRadialGradient(256, 845, 20, 256, 845, 160);
-            footShadow.addColorStop(0, 'rgba(0, 0, 0, 0.85)');
-            footShadow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-            ctx.fillStyle = footShadow;
-            ctx.fillRect(96, 800, 320, 80);
+    const buffer = ctx.createBuffer(
+        1,
+        Math.floor(ctx.sampleRate * (isScare ? .75 : .12)),
+        ctx.sampleRate
+    );
 
-            // 2. 雙腿與黑色拖鞋（底部）
-            const legGradL = ctx.createLinearGradient(155, 700, 200, 700);
-            legGradL.addColorStop(0, '#4f4239');
-            legGradL.addColorStop(0.5, '#7c695b');
-            legGradL.addColorStop(1, '#362c26');
-            ctx.fillStyle = legGradL;
-            // 左小腿
-            ctx.beginPath();
-            ctx.moveTo(162, 680); ctx.lineTo(208, 680); ctx.lineTo(192, 818); ctx.lineTo(148, 818);
-            ctx.closePath(); ctx.fill();
-            // 右小腿
-            ctx.beginPath();
-            ctx.moveTo(304, 680); ctx.lineTo(350, 680); ctx.lineTo(364, 818); ctx.lineTo(320, 818);
-            ctx.closePath(); ctx.fill();
+    const data = buffer.getChannelData(0);
 
-            // 腳掌與黑色老舊拖鞋
-            ctx.fillStyle = '#5e4e43';
-            ctx.beginPath(); ctx.ellipse(166, 825, 36, 18, -0.1, 0, Math.PI * 2); ctx.fill();
-            ctx.beginPath(); ctx.ellipse(346, 825, 36, 18, 0.1, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#141414';
-            ctx.beginPath(); ctx.ellipse(166, 834, 42, 16, -0.08, 0, Math.PI * 2); ctx.fill();
-            ctx.beginPath(); ctx.ellipse(346, 834, 42, 16, 0.08, 0, Math.PI * 2); ctx.fill();
-            ctx.strokeStyle = '#262626';
-            ctx.lineWidth = 10;
-            ctx.beginPath(); ctx.arc(166, 824, 22, Math.PI, 0); ctx.stroke();
-            ctx.beginPath(); ctx.arc(346, 824, 22, Math.PI, 0); ctx.stroke();
+    for (let i = 0; i < data.length; i++) {
 
-            // 3. 深色碎花寬褲 (花褲)
-            const drawFloralPattern = (clipFn, dotColors, count) => {
-                ctx.save();
-                clipFn();
-                for (let i = 0; i < count; i++) {
-                    const fx = 90 + Math.random() * 332;
-                    const fy = 260 + Math.random() * 440;
-                    ctx.fillStyle = dotColors[Math.floor(Math.random() * dotColors.length)];
-                    for (let p = 0; p < 5; p++) {
-                        const a = (p / 5) * Math.PI * 2;
-                        ctx.beginPath();
-                        ctx.arc(fx + Math.cos(a) * 5, fy + Math.sin(a) * 5, 3.2, 0, Math.PI * 2);
-                        ctx.fill();
+        data[i] =
+            (Math.random() * 2 - 1) *
+            Math.pow(1 - i / data.length, 2);
+    }
+
+    const source = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    const filter = ctx.createBiquadFilter();
+
+    source.buffer = buffer;
+
+    filter.type = isScare ? "bandpass" : "lowpass";
+    filter.frequency.value = isScare ? 1200 : 350;
+
+    gain.gain.value = isScare ? .32 : .035;
+
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+
+    source.start();
+}
+
+// =============================
+// 更新遊戲畫面
+// =============================
+
+function render() {
+
+    const room = scenes[state.room];
+
+    $("art").className = "art " + room.art;
+
+    $("floor").textContent = room.floor;
+    $("location").textContent = room.name;
+
+    $("spots").replaceChildren();
+
+    for (const [label, x, y, action, icon] of room.items) {
+
+        const button = document.createElement("button");
+
+        button.className = "hot";
+
+        button.style.left = x + "%";
+        button.style.top = y + "%";
+
+        button.setAttribute("aria-label", label);
+
+        button.innerHTML =
+            icon + "<span>" + label + "</span>";
+
+        button.onclick = () => act(action);
+
+        $("spots").append(button);
+    }
+
+    // 更新背包
+
+    $("inventory").replaceChildren();
+
+    for (let i = 0; i < 3; i++) {
+
+        const slot = document.createElement("div");
+
+        slot.className = "slot";
+
+        slot.textContent =
+            state.items[i]?.icon || "·";
+
+        slot.title =
+            state.items[i]?.name || "空位";
+
+        slot.setAttribute("aria-label", slot.title);
+
+        $("inventory").append(slot);
+    }
+}
+
+// =============================
+// 取得物品
+// =============================
+
+function add(id, name, icon) {
+
+    if (!state.items.some(item => item.id === id)) {
+
+        state.items.push({
+            id,
+            name,
+            icon
+        });
+
+        render();
+
+        return true;
+    }
+
+    return false;
+}
+
+// =============================
+// 移動至不同房間
+// =============================
+
+function go(room) {
+
+    state.room = room;
+    state.steps++;
+
+    render();
+    effect();
+
+    const text = {
+
+        living: "客廳的時鐘已經停了。",
+
+        kitchen: "廚房裡瀰漫著陳舊的味道。",
+
+        hall: "樓板在腳下發出嘎吱聲。",
+
+        bedroom: "房裡的空氣冷得不自然。"
+    };
+
+    say(text[room]);
+
+    if (
+        room === "hall" &&
+        state.items.some(item => item.id === "key") &&
+        !state.triggered
+    ) {
+        state.triggered = true;
+        setTimeout(jump, 500);
+    }
+}
+
+// =============================
+// Jump Scare
+// =============================
+
+function jump() {
+
+    if (scaring || complete) return;
+
+    close();
+
+    scaring = true;
+    effect(true);
+
+    $("scare").hidden = false;
+
+    setTimeout(() => {
+
+        $("scare").hidden = true;
+
+        scaring = false;
+
+        say("她剛剛就在你面前。快離開這裡！");
+
+    }, 1200);
+}
+
+// =============================
+// 互動系統
+// =============================
+
+function act(action) {
+
+    if (!started || scaring || complete) return;
+
+    if (scenes[action]) {
+        go(action);
+        return;
+    }
+
+    effect();
+
+    switch (action) {
+
+        case "exit":
+
+            if (state.items.some(item => item.id === "key")) {
+
+                complete = true;
+
+                show(
+                    "你逃出來了。",
+                    "門在你身後緩緩關上。然而，二樓的窗戶裡，似乎還有人在看著你。",
+                    "再玩一次",
+                    () => {
+                        close();
+                        reset();
                     }
-                    ctx.fillStyle = 'rgba(210, 175, 130, 0.45)';
-                    ctx.beginPath(); ctx.arc(fx, fy, 2.2, 0, Math.PI * 2); ctx.fill();
-                }
-                ctx.restore();
-            };
+                );
 
-            const pantsPath = () => {
-                ctx.beginPath();
-                ctx.moveTo(155, 495);
-                ctx.lineTo(357, 495);
-                ctx.lineTo(385, 690);
-                ctx.lineTo(295, 695);
-                ctx.lineTo(256, 565);
-                ctx.lineTo(217, 695);
-                ctx.lineTo(127, 690);
-                ctx.closePath();
-            };
-            pantsPath();
-            const pGrad = ctx.createLinearGradient(130, 500, 380, 690);
-            pGrad.addColorStop(0, '#141110');
-            pGrad.addColorStop(0.5, '#221c1a');
-            pGrad.addColorStop(1, '#0d0b0a');
-            ctx.fillStyle = pGrad;
-            ctx.fill();
-            drawFloralPattern(() => { pantsPath(); ctx.clip(); }, ['rgba(150, 75, 65, 0.52)', 'rgba(130, 105, 85, 0.45)'], 95);
-
-            // 4. 駝背雙臂與舊灰色內襯袖口
-            ctx.fillStyle = '#4e4841';
-            // 左臂往後/向下彎曲
-            ctx.beginPath();
-            ctx.moveTo(148, 308); ctx.quadraticCurveTo(86, 360, 118, 430);
-            ctx.lineTo(158, 412); ctx.quadraticCurveTo(132, 365, 174, 326);
-            ctx.closePath(); ctx.fill();
-            // 右臂往後/向下彎曲
-            ctx.beginPath();
-            ctx.moveTo(364, 308); ctx.quadraticCurveTo(426, 360, 394, 430);
-            ctx.lineTo(354, 412); ctx.quadraticCurveTo(380, 365, 338, 326);
-            ctx.closePath(); ctx.fill();
-
-            // 枯瘦雙手
-            ctx.fillStyle = '#6c5c50';
-            ctx.beginPath(); ctx.ellipse(135, 432, 16, 22, 0.3, 0, Math.PI * 2); ctx.fill();
-            ctx.beginPath(); ctx.ellipse(377, 432, 16, 22, -0.3, 0, Math.PI * 2); ctx.fill();
-
-            // 5. 暗紅色花紋背心 (花背心)
-            const vestPath = () => {
-                ctx.beginPath();
-                ctx.moveTo(162, 290);
-                ctx.quadraticCurveTo(256, 272, 350, 290);
-                ctx.lineTo(378, 520);
-                ctx.quadraticCurveTo(256, 548, 134, 520);
-                ctx.closePath();
-            };
-            vestPath();
-            const vGrad = ctx.createLinearGradient(140, 285, 370, 525);
-            vGrad.addColorStop(0, '#360b0b');
-            vGrad.addColorStop(0.5, '#591616');
-            vGrad.addColorStop(1, '#260707');
-            ctx.fillStyle = vGrad;
-            ctx.fill();
-            drawFloralPattern(() => { vestPath(); ctx.clip(); }, ['rgba(185, 95, 80, 0.55)', 'rgba(155, 130, 100, 0.48)'], 110);
-
-            // 背心立領與鈕扣
-            ctx.strokeStyle = '#1b0505';
-            ctx.lineWidth = 4;
-            ctx.beginPath(); ctx.moveTo(256, 305); ctx.lineTo(256, 530); ctx.stroke();
-            ctx.fillStyle = '#2d1c16';
-            for (let y = 345; y <= 495; y += 45) {
-                ctx.beginPath(); ctx.arc(256, y, 5.5, 0, Math.PI * 2); ctx.fill();
-            }
-
-            // 6. 凌亂灰捲髮（頭部後方）
-            for (let i = 0; i < 160; i++) {
-                const a = Math.random() * Math.PI * 2;
-                const r = 65 + Math.random() * 52;
-                const hx = 256 + Math.cos(a) * r;
-                const hy = 185 + Math.sin(a) * (r * 0.92);
-                ctx.fillStyle = `rgba(${130 + Math.random() * 65}, ${130 + Math.random() * 65}, ${130 + Math.random() * 65}, ${0.35 + Math.random() * 0.4})`;
-                ctx.beginPath(); ctx.arc(hx, hy, 8 + Math.random() * 14, 0, Math.PI * 2); ctx.fill();
-            }
-
-            // 7. 頭部臉孔：若有提供特寫圖片 (image_67f857.png) 則自動無縫羽化合成！
-            if (customFaceImg) {
-                ctx.save();
-                ctx.beginPath();
-                ctx.ellipse(256, 198, 92, 112, 0, 0, Math.PI * 2);
-                ctx.clip();
-                const minSide = Math.min(customFaceImg.width, customFaceImg.height);
-                const sx = (customFaceImg.width - minSide) / 2;
-                const sy = (customFaceImg.height - minSide) / 2;
-                ctx.drawImage(customFaceImg, sx, sy, minSide, minSide, 152, 82, 208, 232);
-                // 邊緣暗角融合至背心與灰髮
-                const fVign = ctx.createRadialGradient(256, 198, 52, 256, 198, 112);
-                fVign.addColorStop(0, 'rgba(0,0,0,0)');
-                fVign.addColorStop(1, 'rgba(18,12,12,0.88)');
-                ctx.fillStyle = fVign;
-                ctx.fillRect(140, 70, 232, 260);
-                ctx.restore();
             } else {
-                // 預設高細節寫實阿嬤臉孔
-                const fGrad = ctx.createRadialGradient(256, 190, 18, 256, 202, 108);
-                fGrad.addColorStop(0, '#c0b2a8');
-                fGrad.addColorStop(0.68, '#7a6c63');
-                fGrad.addColorStop(1, '#261f1b');
-                ctx.fillStyle = fGrad;
-                ctx.beginPath();
-                ctx.ellipse(256, 202, 86, 106, 0, 0, Math.PI * 2);
-                ctx.fill();
-
-                // 深邃眼窩與圓睜泛白怪眼
-                ctx.fillStyle = '#070606';
-                ctx.beginPath(); ctx.ellipse(216, 178, 28, 32, -0.1, 0, Math.PI * 2); ctx.fill();
-                ctx.beginPath(); ctx.ellipse(296, 178, 28, 32, 0.1, 0, Math.PI * 2); ctx.fill();
-                for (const ex of [216, 296]) {
-                    ctx.fillStyle = '#eae8e2';
-                    ctx.beginPath(); ctx.arc(ex, 178, 19, 0, Math.PI * 2); ctx.fill();
-                    ctx.fillStyle = '#0a0a0a';
-                    ctx.beginPath(); ctx.arc(ex, 179, 3.8, 0, Math.PI * 2); ctx.fill();
-                }
-
-                // 深邃皺紋
-                ctx.strokeStyle = 'rgba(20, 16, 14, 0.72)';
-                ctx.lineWidth = 2;
-                for (let i = 0; i < 4; i++) {
-                    ctx.beginPath();
-                    ctx.moveTo(205, 130 + i * 7);
-                    ctx.quadraticCurveTo(256, 120 + i * 7, 307, 130 + i * 7);
-                    ctx.stroke();
-                }
-
-                // 咧嘴露齒詭笑
-                ctx.fillStyle = '#0b0505';
-                ctx.beginPath();
-                ctx.moveTo(192, 232);
-                ctx.quadraticCurveTo(256, 298, 320, 232);
-                ctx.quadraticCurveTo(256, 255, 192, 232);
-                ctx.fill();
-                ctx.fillStyle = '#9c9282';
-                for (let tx = 208; tx <= 300; tx += 14) {
-                    ctx.fillRect(tx, 240 + Math.sin(tx * 0.08) * 3, 7, 11);
-                }
+                say("門鎖住了。需要一把鑰匙。");
             }
 
-            // 8. 整體邊緣柔和羽化融入陰暗場景
-            ctx.globalCompositeOperation = 'destination-in';
-            const mask = ctx.createRadialGradient(256, 448, 180, 256, 448, 440);
-            mask.addColorStop(0, 'rgba(0,0,0,1)');
-            mask.addColorStop(0.84, 'rgba(0,0,0,0.96)');
-            mask.addColorStop(1, 'rgba(0,0,0,0)');
-            ctx.fillStyle = mask;
-            ctx.fillRect(0, 0, W, H);
-            ctx.globalCompositeOperation = 'source-over';
+            break;
 
-            return new THREE.CanvasTexture(c);
-        }
+        case "sofa":
 
-        /**
-         * 自動判斷上傳/載入的圖片是「全身照」還是「特寫臉」：
-         * - 寬高比接近全身/場景圖（且含門縫光頭）：精準裁切中央阿嬤全身，排除右側人物！
-         * - 否則視為臉部特寫：無縫合成至全身花背心軀幹上。
-         */
-        function processGrandmaImage(imgEl, filename = '') {
-            const lower = filename.toLowerCase();
-            const isFullScene = lower.includes('詭異老婦') || lower.includes('破敗房間') || imgEl.height > imgEl.width * 1.15;
+            say("沙發下有一張字條：「別打開衣櫃。」");
 
-            if (isFullScene) {
-                const outW = 512, outH = 896;
-                const c = document.createElement('canvas');
-                c.width = outW; c.height = outH;
-                const ctx = c.getContext('2d');
-                // 精準裁切中央阿嬤全身（排除右側 28% 門縫與後方探頭光頭人物）
-                const cropX = imgEl.width * 0.14;
-                const cropY = imgEl.height * 0.0;
-                const cropW = imgEl.width * 0.56;
-                const cropH = imgEl.height * 1.0;
-                ctx.drawImage(imgEl, cropX, cropY, cropW, cropH, 0, 0, outW, outH);
+            break;
 
-                // 邊緣羽化遮罩
-                ctx.globalCompositeOperation = 'destination-in';
-                const mask = ctx.createRadialGradient(outW / 2, outH * 0.48, outW * 0.25, outW / 2, outH * 0.48, outH * 0.5);
-                mask.addColorStop(0, 'rgba(0,0,0,1)');
-                mask.addColorStop(0.76, 'rgba(0,0,0,0.95)');
-                mask.addColorStop(1, 'rgba(0,0,0,0)');
-                ctx.fillStyle = mask;
-                ctx.fillRect(0, 0, outW, outH);
-                ctx.globalCompositeOperation = 'source-over';
+        case "table":
 
-                grandmaSpriteMat.map = new THREE.CanvasTexture(c);
-                grandmaSpriteMat.needsUpdate = true;
-                return `已載入全身照並排除門縫後方人物：${filename}`;
+            say("餐桌上有兩副碗筷，但你明明只有一個人。");
+
+            break;
+
+        case "cabinet":
+
+            if (add("note", "阿嬤的字條", "▤")) {
+
+                say("你找到一張寫著「鑰匙在房間」的字條。");
+
             } else {
-                grandmaSpriteMat.map = makeFullBodyGrandmaTexture(imgEl);
-                grandmaSpriteMat.needsUpdate = true;
-                return `已將特寫臉孔合成至全身阿嬤：${filename}`;
-            }
-        }
 
-        /**
-         * ============================================================================
-         * 4. Three.js 場景、光影與「動態隨機生成老宅」系統
-         * ============================================================================
-         */
-        const container = document.getElementById('canvas-container');
-        const scene = new THREE.Scene();
-        scene.background = new THREE.Color(0x020203);
-        scene.fog = new THREE.FogExp2(0x020203, 0.09);
-
-        const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 60);
-        const renderer = new THREE.WebGLRenderer({ antialias: true });
-        renderer.setSize(window.innerWidth, window.innerHeight);
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-        renderer.shadowMap.enabled = true;
-        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-        container.appendChild(renderer.domElement);
-
-        scene.add(new THREE.AmbientLight(0x1f242c, 0.42));
-
-        // 玩家手持手電筒
-        const flashlight = new THREE.SpotLight(0xfff1d6, 4.1, 24, Math.PI / 4.8, 0.55, 1.35);
-        flashlight.castShadow = true;
-        flashlight.shadow.mapSize.width = 1024;
-        flashlight.shadow.mapSize.height = 1024;
-        camera.add(flashlight);
-        const flashTarget = new THREE.Object3D();
-        flashTarget.position.set(0, -0.05, -6);
-        camera.add(flashTarget);
-        flashlight.target = flashTarget;
-        camera.add(new THREE.PointLight(0x706858, 0.42, 4.8));
-        scene.add(camera);
-
-        // 第一人稱右下角 3D 寫實木質棒球棍
-        const fpBatGroup = new THREE.Group();
-        const batWoodMat = new THREE.MeshStandardMaterial({ color: 0xc29a6c, roughness: 0.5 });
-        const batGripMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.78 });
-        const fpBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.018, 0.84, 12), batWoodMat);
-        fpBarrel.position.y = 0.25;
-        const fpGrip = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.022, 0.26, 12), batGripMat);
-        fpGrip.position.y = -0.18;
-        fpBatGroup.add(fpBarrel, fpGrip);
-        fpBatGroup.position.set(0.42, -0.36, -0.58);
-        fpBatGroup.rotation.set(0.28, -0.3, -0.45);
-        fpBatGroup.visible = false;
-        camera.add(fpBatGroup);
-
-        // 共享材質
-        const wallMat = new THREE.MeshStandardMaterial({ map: makeWallTexture(), roughness: 0.92, metalness: 0.04 });
-        const floorMat = new THREE.MeshStandardMaterial({ map: makeFloorTexture(), roughness: 0.82, metalness: 0.08 });
-        const ceilMat = new THREE.MeshStandardMaterial({ color: 0x22201d, roughness: 0.95 });
-        const woodMat = new THREE.MeshStandardMaterial({ map: makeWoodTexture(), roughness: 0.88 });
-        const fuMat = new THREE.MeshBasicMaterial({ map: makeFuPosterTexture(), transparent: true });
-        const metalMat = new THREE.MeshStandardMaterial({ color: 0x55585c, roughness: 0.55, metalness: 0.75 });
-        const bowlMat = new THREE.MeshStandardMaterial({ color: 0xc8c4b8, roughness: 0.4 });
-
-        const levelGroup = new THREE.Group();
-        scene.add(levelGroup);
-
-        let colliders = [];
-        let flickerLights = [];
-        let batSpawns = [];
-        let patrolPoints = [];
-        let mapCounter = 0;
-        const HOUSE_W = 36, HOUSE_D = 30, WALL_H = 3.6;
-
-        function clearLevel() {
-            while (levelGroup.children.length > 0) levelGroup.remove(levelGroup.children[0]);
-            colliders = []; flickerLights = []; batSpawns = []; patrolPoints = [];
-        }
-
-        function addBox(x, z, w, d, h = WALL_H, mat = wallMat, yOffset = 0) {
-            const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-            mesh.position.set(x, yOffset + h / 2, z);
-            mesh.castShadow = true;
-            mesh.receiveShadow = true;
-            levelGroup.add(mesh);
-            colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 });
-            return mesh;
-        }
-
-        function addFuPoster(x, y, z, rotY = 0) {
-            const p = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15), fuMat);
-            p.position.set(x, y, z);
-            p.rotation.y = rotY;
-            levelGroup.add(p);
-        }
-
-        function addCeilingBulb(x, z, color = 0xffd2a1, intensity = 0.68) {
-            const l = new THREE.PointLight(color, intensity, 11, 1.8);
-            l.position.set(x, WALL_H - 0.35, z);
-            levelGroup.add(l);
-            const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), new THREE.MeshBasicMaterial({ color }));
-            bulb.position.copy(l.position);
-            levelGroup.add(bulb);
-            flickerLights.push({ light: l, base: intensity, phase: Math.random() * 10 });
-        }
-
-        function addTableSet(x, z) {
-            addBox(x, z, 2.4, 1.2, 0.85, woodMat);
-            const stool = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.45, 0.48), woodMat);
-            stool.position.set(x - 0.5, 0.225, z + 0.85);
-            levelGroup.add(stool);
-            const stool2 = stool.clone();
-            stool2.position.set(x + 0.55, 0.225, z + 0.85);
-            levelGroup.add(stool2);
-            // 生鏽鐵罐與瓷碗
-            const can = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.28, 12), metalMat);
-            can.position.set(x - 0.6, 0.99, z);
-            levelGroup.add(can);
-            const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.08, 0.12, 12), bowlMat);
-            bowl.position.set(x - 0.15, 0.91, z + 0.1);
-            levelGroup.add(bowl);
-        }
-
-        function generateRandomHouse() {
-            clearLevel();
-            mapCounter += 1;
-            document.getElementById('map-seed-label').textContent = `格局 #${String(mapCounter).padStart(2, '0')}`;
-
-            const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(HOUSE_W, HOUSE_D), floorMat);
-            floorMesh.rotation.x = -Math.PI / 2;
-            floorMesh.receiveShadow = true;
-            levelGroup.add(floorMesh);
-
-            const ceilMesh = new THREE.Mesh(new THREE.PlaneGeometry(HOUSE_W, HOUSE_D), ceilMat);
-            ceilMesh.rotation.x = Math.PI / 2;
-            ceilMesh.position.y = WALL_H;
-            levelGroup.add(ceilMesh);
-
-            addBox(0, -HOUSE_D / 2, HOUSE_W, 0.5);
-            addBox(0, HOUSE_D / 2, HOUSE_W, 0.5);
-            addBox(-HOUSE_W / 2, 0, 0.5, HOUSE_D);
-            addBox(HOUSE_W / 2, 0, 0.5, HOUSE_D);
-
-            const splitX1 = -6 + (Math.random() - 0.5) * 2.4;
-            const splitX2 = 6 + (Math.random() - 0.5) * 2.4;
-            const splitZ = (Math.random() - 0.5) * 3.0;
-
-            const doorOffsetZ1 = -8 + Math.random() * 4;
-            const doorOffsetZ2 = 5 + Math.random() * 4;
-            const addVerticalWallWithDoors = (wx) => {
-                addBox(wx, -11.5, 0.4, 7);
-                addBox(wx, doorOffsetZ1 + 5.5, 0.4, 4.5);
-                addBox(wx, doorOffsetZ2 + 5, 0.4, 6);
-            };
-            addVerticalWallWithDoors(splitX1);
-            addVerticalWallWithDoors(splitX2);
-
-            addBox(-12, splitZ, 9.5, 0.4);
-            addBox(0, splitZ, 8.0, 0.4);
-            addBox(12, splitZ, 9.5, 0.4);
-
-            addTableSet(-12, -10 + (Math.random() - 0.5) * 2);
-            addTableSet(0, -9.5 + (Math.random() - 0.5) * 2);
-            addTableSet(12, 9 + (Math.random() - 0.5) * 2);
-
-            addFuPoster(-12, 2.0, -14.72, 0);
-            addFuPoster(splitX1 + 0.24, 1.9, -10, Math.PI / 2);
-            addFuPoster(splitX2 + 0.24, 2.0, -11, Math.PI / 2);
-            addFuPoster(0, 1.95, splitZ - 0.24, Math.PI);
-
-            addCeilingBulb(-12, -8, 0xffc98f, 0.65);
-            addCeilingBulb(0, -8, 0xdce6d5, 0.55);
-            addCeilingBulb(12, -8, 0xffb38a, 0.48);
-            addCeilingBulb(-12, 8, 0xffd09a, 0.52);
-            addCeilingBulb(0, 8, 0xbfd0c0, 0.52);
-            addCeilingBulb(12, 8, 0xffc98f, 0.52);
-
-            batSpawns = [
-                { x: -15.5, z: -12.5 }, { x: -15.5, z: -3.5 },
-                { x: -3.5, z: -12.5 },  { x: 3.5, z: -12.5 },
-                { x: 15.5, z: -12.5 },  { x: 15.5, z: -3.5 },
-                { x: 15.5, z: 4.5 },    { x: 15.5, z: 12.5 },
-                { x: 3.5, z: 12.5 },    { x: -3.5, z: 12.5 },
-                { x: -15.5, z: 12.5 },  { x: -15.5, z: 4.5 }
-            ];
-
-            patrolPoints = [
-                { x: -12, z: -7 }, { x: 0, z: -7 }, { x: 12, z: -7 },
-                { x: 12, z: 7 },   { x: 0, z: 7 },  { x: -12, z: 7 },
-                { x: 0, z: 0 }
-            ];
-        }
-
-        // 寫實全身阿嬤看板 Sprite（比例約 1.38m x 2.42m，完整頭到腳）
-        const grandmaSpriteMat = new THREE.SpriteMaterial({
-            map: makeFullBodyGrandmaTexture(null),
-            transparent: true,
-            fog: true
-        });
-        const grandmaSprite = new THREE.Sprite(grandmaSpriteMat);
-        grandmaSprite.scale.set(1.38, 2.42, 1);
-        scene.add(grandmaSprite);
-
-        document.getElementById('grandma-img-input').addEventListener('change', (e) => {
-            const file = e.target.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = (ev) => {
-                const img = new Image();
-                img.onload = () => {
-                    const msg = processGrandmaImage(img, file.name);
-                    const statusEl = document.getElementById('img-load-status');
-                    statusEl.textContent = msg;
-                    statusEl.className = 'text-emerald-400 font-semibold';
-                };
-                img.src = ev.target.result;
-            };
-            reader.readAsDataURL(file);
-        });
-
-        function tryAutoLoadImage() {
-            const statusEl = document.getElementById('img-load-status');
-            const imgFull = new Image();
-            imgFull.crossOrigin = 'anonymous';
-            imgFull.onload = () => {
-                statusEl.textContent = processGrandmaImage(imgFull, '詭異老婦驚現破敗房間_2.png');
-                statusEl.className = 'text-emerald-400 font-semibold';
-            };
-            imgFull.onerror = () => {
-                const imgFace = new Image();
-                imgFace.crossOrigin = 'anonymous';
-                imgFace.onload = () => {
-                    statusEl.textContent = processGrandmaImage(imgFace, 'image_67f857.png');
-                    statusEl.className = 'text-emerald-400 font-semibold';
-                };
-                imgFace.onerror = () => {
-                    statusEl.textContent = '找不到同目錄圖檔，維持寫實全身預設貼圖';
-                };
-                imgFace.src = 'image_67f857.png';
-            };
-            imgFull.src = '詭異老婦驚現破敗房間_2.png';
-        }
-        document.getElementById('autoload-btn').addEventListener('click', tryAutoLoadImage);
-
-        // 場上的 3D 棒球棍
-        const worldBatGroup = new THREE.Group();
-        const wbBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.025, 1.05, 12), batWoodMat);
-        wbBarrel.rotation.z = Math.PI / 2; wbBarrel.position.x = 0.2;
-        const wbGrip = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.03, 0.34, 12), batGripMat);
-        wbGrip.rotation.z = Math.PI / 2; wbGrip.position.x = -0.35;
-        worldBatGroup.add(wbBarrel, wbGrip, new THREE.PointLight(0xfbbf24, 0.95, 4.4));
-        worldBatGroup.position.y = 0.22;
-        scene.add(worldBatGroup);
-
-        /**
-         * ============================================================================
-         * 5. 遊戲狀態、碰撞與主迴圈
-         * ============================================================================
-         */
-        const state = {
-            mode: 'start',
-            elapsed: 0,
-            knocks: 0,
-            hitstop: 0,
-            shake: 0,
-            yaw: -Math.PI / 2,
-            pitch: 0,
-            flashlightOn: true,
-            battery: 100,
-            isDragging: false,
-            lastMouseX: 0,
-            lastMouseY: 0,
-            keys: {},
-            player: {
-                x: -14.5, z: 0, y: 1.65, r: 0.45,
-                stamina: 100, exhausted: false,
-                hasBat: false, swingTimer: 0, swingHit: false,
-                bobPhase: 0
-            },
-            bat: { active: false, spawnIndex: -1, respawnTimer: 0 },
-            grandma: {
-                x: 12, z: -8, r: 0.52,
-                vx: 0, vy: 0, vz: 0,
-                mode: 'patrol', patrolIdx: 0,
-                stunTimer: 0, alertTimer: 0, enraged: false,
-                tilt: 0
-            }
-        };
-
-        const vignetteEl = document.getElementById('vignette');
-        const crosshairEl = document.getElementById('crosshair');
-        const hudEl = document.getElementById('hud');
-        const startScreen = document.getElementById('start-screen');
-        const gameoverScreen = document.getElementById('gameover-screen');
-        const staminaBar = document.getElementById('stamina-bar');
-        const staminaText = document.getElementById('stamina-text');
-        const exhaustedBadge = document.getElementById('exhausted-badge');
-        const batBadge = document.getElementById('bat-badge');
-        const batDetail = document.getElementById('bat-detail');
-        const flashStatus = document.getElementById('flash-status');
-        const timerText = document.getElementById('timer-text');
-        const knockCount = document.getElementById('knock-count');
-        const gStatePill = document.getElementById('grandma-state-pill');
-        const statusBanner = document.getElementById('status-banner');
-        const pickupHint = document.getElementById('pickup-hint');
-
-        function formatTime(sec) {
-            const s = Math.max(0, Math.floor(sec));
-            return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
-        }
-
-        function spawnBat(excludeIdx = -1) {
-            const choices = batSpawns.map((_, i) => i).filter(i => i !== excludeIdx);
-            const idx = choices[Math.floor(Math.random() * choices.length)];
-            const pos = batSpawns[idx];
-            state.bat.active = true;
-            state.bat.spawnIndex = idx;
-            state.bat.respawnTimer = 0;
-            worldBatGroup.position.set(pos.x, 0.22, pos.z);
-            worldBatGroup.visible = true;
-        }
-
-        function resolveCollision(entity) {
-            let hit = false, nx = 0, nz = 0;
-            for (const c of colliders) {
-                const cx = Math.max(c.minX, Math.min(entity.x, c.maxX));
-                const cz = Math.max(c.minZ, Math.min(entity.z, c.maxZ));
-                const dx = entity.x - cx, dz = entity.z - cz;
-                const dSq = dx * dx + dz * dz;
-                if (dSq < entity.r * entity.r) {
-                    const d = Math.sqrt(dSq) || 0.001;
-                    nx = dx / d; nz = dz / d;
-                    entity.x += nx * (entity.r - d);
-                    entity.z += nz * (entity.r - d);
-                    hit = true;
-                }
-            }
-            return { hit, nx, nz };
-        }
-
-        function startGame() {
-            generateRandomHouse();
-            const spawnCandidates = [
-                { x: -14.5, z: 0 }, { x: -14.5, z: 10 }, { x: -14.5, z: -10 },
-                { x: -1, z: 11.5 }, { x: 1, z: -11.5 }
-            ];
-            const pSpawn = spawnCandidates[Math.floor(Math.random() * spawnCandidates.length)];
-
-            state.mode = 'playing';
-            state.elapsed = 0;
-            state.knocks = 0;
-            state.hitstop = 0;
-            state.shake = 0;
-            state.yaw = -Math.PI / 2;
-            state.pitch = 0;
-            state.flashlightOn = true;
-            state.battery = 100;
-            flashlight.visible = true;
-
-            state.player.x = pSpawn.x; state.player.z = pSpawn.z;
-            state.player.stamina = 100; state.player.exhausted = false;
-            state.player.hasBat = false; state.player.swingTimer = 0;
-            fpBatGroup.visible = false;
-
-            state.grandma.x = 12.5; state.grandma.z = pSpawn.z > 0 ? -9 : 9;
-            state.grandma.vx = 0; state.grandma.vy = 0; state.grandma.vz = 0;
-            state.grandma.mode = 'patrol'; state.grandma.enraged = false; state.grandma.tilt = 0;
-            grandmaSprite.position.set(state.grandma.x, 1.22, state.grandma.z);
-            grandmaSpriteMat.rotation = 0;
-            grandmaSpriteMat.color.setHex(0xffffff);
-
-            spawnBat(-1);
-            audio.init();
-
-            startScreen.classList.add('hidden');
-            gameoverScreen.classList.add('hidden');
-            gameoverScreen.classList.remove('flex');
-            hudEl.classList.remove('hidden');
-            hudEl.classList.add('flex');
-            crosshairEl.classList.remove('hidden');
-            try { renderer.domElement.requestPointerLock(); } catch (e) {}
-        }
-
-        function tryPickupBat() {
-            if (state.player.hasBat || !state.bat.active) return;
-            const d = Math.hypot(state.player.x - worldBatGroup.position.x, state.player.z - worldBatGroup.position.z);
-            if (d < 2.8) {
-                state.player.hasBat = true;
-                state.bat.active = false;
-                worldBatGroup.visible = false;
-                fpBatGroup.visible = true;
-                audio.playPickup();
-            }
-        }
-
-        function trySwingBat() {
-            if (!state.player.hasBat || state.player.swingTimer > 0) return;
-            state.player.swingTimer = 0.32;
-            state.player.swingHit = false;
-            audio.playSwing();
-        }
-
-        window.addEventListener('keydown', (e) => {
-            const k = e.key.toLowerCase();
-            state.keys[k] = true;
-            if (state.mode === 'playing') {
-                if (k === 'e') tryPickupBat();
-                if (k === ' ') { e.preventDefault(); trySwingBat(); }
-                if (k === 'f') {
-                    state.flashlightOn = !state.flashlightOn;
-                    flashlight.visible = state.flashlightOn;
-                }
-            }
-        });
-        window.addEventListener('keyup', (e) => { state.keys[e.key.toLowerCase()] = false; });
-
-        document.addEventListener('mousemove', (e) => {
-            if (state.mode !== 'playing') return;
-            if (document.pointerLockElement === renderer.domElement) {
-                state.yaw -= e.movementX * 0.0024;
-                state.pitch = Math.max(-1.15, Math.min(1.15, state.pitch - e.movementY * 0.0024));
-            } else if (state.isDragging) {
-                const dx = e.clientX - state.lastMouseX;
-                const dy = e.clientY - state.lastMouseY;
-                state.lastMouseX = e.clientX; state.lastMouseY = e.clientY;
-                state.yaw -= dx * 0.0045;
-                state.pitch = Math.max(-1.15, Math.min(1.15, state.pitch - dy * 0.0045));
-            }
-        });
-
-        renderer.domElement.addEventListener('mousedown', (e) => {
-            if (state.mode !== 'playing' || e.button !== 0) return;
-            if (document.pointerLockElement !== renderer.domElement) {
-                try { renderer.domElement.requestPointerLock(); } catch (err) {}
-            }
-            state.isDragging = true;
-            state.lastMouseX = e.clientX; state.lastMouseY = e.clientY;
-            const dBat = Math.hypot(state.player.x - worldBatGroup.position.x, state.player.z - worldBatGroup.position.z);
-            if (!state.player.hasBat && state.bat.active && dBat < 2.8) tryPickupBat();
-            else trySwingBat();
-        });
-        window.addEventListener('mouseup', () => { state.isDragging = false; });
-        document.getElementById('start-btn').addEventListener('click', startGame);
-        document.getElementById('restart-btn').addEventListener('click', startGame);
-        window.addEventListener('resize', () => {
-            camera.aspect = window.innerWidth / window.innerHeight;
-            camera.updateProjectionMatrix();
-            renderer.setSize(window.innerWidth, window.innerHeight);
-        });
-
-        let lastTime = performance.now();
-
-        function update(dt) {
-            for (const fl of flickerLights) {
-                const flick = Math.sin(performance.now() * 0.009 + fl.phase) * 0.14;
-                fl.light.intensity = Math.max(0.05, fl.base + flick + (Math.random() < 0.015 ? -0.45 : 0));
+                say("櫃子裡已經沒有東西了。");
             }
 
-            if (state.mode !== 'playing') return;
-            if (state.hitstop > 0) { state.hitstop -= dt; return; }
+            break;
 
-            state.elapsed += dt;
-            if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 2.8);
+        case "portrait":
 
-            if (state.flashlightOn) state.battery = Math.max(15, state.battery - dt * 0.22);
-            else state.battery = Math.min(100, state.battery + dt * 2.5);
+            say("照片裡的阿嬤，眼睛好像一直跟著你。");
 
-            const p = state.player;
-            const fx = -Math.sin(state.yaw), fz = -Math.cos(state.yaw);
-            const rx = Math.cos(state.yaw), rz = -Math.sin(state.yaw);
-            let mx = 0, mz = 0;
-            if (state.keys['w'] || state.keys['arrowup']) { mx += fx; mz += fz; }
-            if (state.keys['s'] || state.keys['arrowdown']) { mx -= fx; mz -= fz; }
-            if (state.keys['d'] || state.keys['arrowright']) { mx += rx; mz += rz; }
-            if (state.keys['a'] || state.keys['arrowleft']) { mx -= rx; mz -= rz; }
+            break;
 
-            const moving = Math.hypot(mx, mz) > 0.01;
-            const sprinting = moving && Boolean(state.keys['shift']) && !p.exhausted;
-            if (sprinting) {
-                p.stamina = Math.max(0, p.stamina - dt * 30);
-                if (p.stamina <= 0) p.exhausted = true;
+        case "nightstand":
+
+            if (add("key", "大門鑰匙", "⚿")) {
+
+                say("拿到大門鑰匙。現在可以回一樓了。");
+
             } else {
-                p.stamina = Math.min(100, p.stamina + dt * (p.exhausted ? 16 : 22));
-                if (p.exhausted && p.stamina >= 35) p.exhausted = false;
-            }
-            if (moving) {
-                const len = Math.hypot(mx, mz);
-                const spd = sprinting ? 6.6 : 3.9;
-                p.x += (mx / len) * spd * dt;
-                p.z += (mz / len) * spd * dt;
-                resolveCollision(p);
-                p.bobPhase += dt * (sprinting ? 14 : 9);
-                if (state.elapsed - audio.lastStep > (sprinting ? 0.28 : 0.46)) {
-                    audio.lastStep = state.elapsed;
-                    audio.playStep(sprinting, false, 1);
-                }
+
+                say("抽屜已經空了。");
             }
 
-            const bobY = moving ? Math.sin(p.bobPhase) * (sprinting ? 0.09 : 0.045) : 0;
-            camera.position.set(
-                p.x + (Math.random() - 0.5) * state.shake * 0.24,
-                p.y + bobY + (Math.random() - 0.5) * state.shake * 0.24,
-                p.z
-            );
-            camera.rotation.order = 'YXZ';
-            camera.rotation.y = state.yaw;
-            camera.rotation.x = state.pitch;
+            break;
 
-            const g = state.grandma;
-            if (p.swingTimer > 0) {
-                p.swingTimer -= dt;
-                const prog = 1 - p.swingTimer / 0.32;
-                fpBatGroup.rotation.set(0.28 + Math.sin(prog * Math.PI) * 1.1, -0.3 - prog * 1.5, -0.45 + prog * 1.8);
-                fpBatGroup.position.set(0.42 - Math.sin(prog * Math.PI) * 0.38, -0.36, -0.58 - Math.sin(prog * Math.PI) * 0.22);
+        case "wardrobe":
 
-                if (!p.swingHit && prog > 0.25 && prog < 0.72) {
-                    const distG = Math.hypot(g.x - p.x, g.z - p.z);
-                    if (distG < 3.6 && g.mode !== 'knockback') {
-                        p.swingHit = true;
-                        p.hasBat = false;
-                        fpBatGroup.visible = false;
-                        state.bat.respawnTimer = 90;
-                        state.knocks += 1;
+            if (!state.triggered) {
 
-                        const dx = (g.x - p.x) / (distG || 1);
-                        const dz = (g.z - p.z) / (distG || 1);
-                        g.vx = dx * 20.0;
-                        g.vz = dz * 20.0;
-                        g.vy = 4.8;
-                        g.mode = 'knockback';
-                        g.stunTimer = 10.0;
-                        state.hitstop = 0.12;
-                        state.shake = 1.7;
-                        audio.playBatHit();
-                    }
-                }
-            } else if (p.hasBat) {
-                fpBatGroup.position.set(0.42, -0.36 + Math.sin(p.bobPhase) * 0.015, -0.58);
-                fpBatGroup.rotation.set(0.28, -0.3, -0.45);
-            }
+                state.triggered = true;
 
-            if (state.bat.active) {
-                worldBatGroup.rotation.y += dt * 1.6;
-            } else if (!p.hasBat && state.bat.respawnTimer > 0) {
-                state.bat.respawnTimer -= dt;
-                if (state.bat.respawnTimer <= 0) spawnBat(state.bat.spawnIndex);
-            }
+                jump();
 
-            const distPG = Math.hypot(p.x - g.x, p.z - g.z);
-            if (g.mode === 'knockback') {
-                g.x += g.vx * dt; g.z += g.vz * dt;
-                g.vy -= 14 * dt;
-                grandmaSprite.position.y = Math.max(0.55, grandmaSprite.position.y + g.vy * dt);
-                g.tilt += dt * 9.5;
-                grandmaSpriteMat.rotation = g.tilt;
-
-                const hitWall = resolveCollision(g);
-                if (hitWall.hit) {
-                    const dot = g.vx * hitWall.nx + g.vz * hitWall.nz;
-                    g.vx = (g.vx - 2 * dot * hitWall.nx) * 0.36;
-                    g.vz = (g.vz - 2 * dot * hitWall.nz) * 0.36;
-                    state.shake = Math.max(state.shake, 0.72);
-                    audio.playWallThud();
-                }
-                g.vx *= Math.pow(0.12, dt);
-                g.vz *= Math.pow(0.12, dt);
-                grandmaSprite.position.x = g.x;
-                grandmaSprite.position.z = g.z;
-
-                if (Math.hypot(g.vx, g.vz) < 0.8 && grandmaSprite.position.y <= 0.62) {
-                    g.mode = 'stunned';
-                    grandmaSprite.position.y = 0.52;
-                    grandmaSpriteMat.rotation = Math.PI / 2;
-                }
-            } else if (g.mode === 'stunned') {
-                g.stunTimer -= dt;
-                if (g.stunTimer <= 0) {
-                    g.mode = 'chase';
-                    g.enraged = true;
-                    g.alertTimer = 6;
-                    grandmaSprite.position.y = 1.22;
-                    grandmaSpriteMat.rotation = 0;
-                    grandmaSpriteMat.color.setHex(0xff8888);
-                    audio.playAlertScream();
-                }
             } else {
-                const detectDist = sprinting ? 14.5 : 9.8;
-                if (distPG < detectDist) {
-                    if (g.mode !== 'chase') { g.mode = 'chase'; audio.playAlertScream(); }
-                    g.alertTimer = 5.0;
-                } else if (g.mode === 'chase') {
-                    g.alertTimer -= dt;
-                    if (g.alertTimer <= 0) {
-                        g.mode = 'patrol';
-                        g.enraged = false;
-                        grandmaSpriteMat.color.setHex(0xffffff);
-                    }
-                }
-                let tx, tz, spd;
-                if (g.mode === 'chase') {
-                    tx = p.x; tz = p.z;
-                    spd = g.enraged ? 4.65 : 4.05;
-                } else {
-                    const pt = patrolPoints[g.patrolIdx];
-                    tx = pt.x; tz = pt.z; spd = 2.2;
-                    if (Math.hypot(tx - g.x, tz - g.z) < 1.2) g.patrolIdx = (g.patrolIdx + 1) % patrolPoints.length;
-                }
-                const dx = tx - g.x, dz = tz - g.z;
-                const len = Math.hypot(dx, dz) || 1;
-                g.x += (dx / len) * spd * dt;
-                g.z += (dz / len) * spd * dt;
-                resolveCollision(g);
 
-                grandmaSprite.position.set(g.x, 1.22 + Math.abs(Math.sin(state.elapsed * (g.mode === 'chase' ? 11 : 5))) * 0.08, g.z);
-                if (state.elapsed - audio.lastGStep > (g.mode === 'chase' ? 0.3 : 0.65)) {
-                    audio.lastGStep = state.elapsed;
-                    audio.playStep(g.mode === 'chase', true, Math.max(0, 1 - distPG / 16));
-                }
-                if (distPG < 1.15) { gameOver(); return; }
+                say("衣櫃裡一片黑暗。還是不要再看了。");
             }
 
-            if (g.mode === 'chase' || distPG < 7.5) {
-                if (state.elapsed - audio.lastHeart > (g.mode === 'chase' ? 0.52 : 0.92)) {
-                    audio.lastHeart = state.elapsed;
-                    audio.playHeartbeat(g.mode === 'chase' ? 1 : 0.55);
-                }
-                vignetteEl.classList.add('danger-pulse');
-            } else {
-                vignetteEl.classList.remove('danger-pulse');
-            }
+            break;
+    }
+}
 
-            updateHUD();
-        }
+// =============================
+// 彈出視窗
+// =============================
 
-        function gameOver() {
-            state.mode = 'gameover';
-            audio.playAlertScream();
-            vignetteEl.classList.remove('danger-pulse');
-            hudEl.classList.add('hidden');
-            hudEl.classList.remove('flex');
-            crosshairEl.classList.add('hidden');
-            gameoverScreen.classList.remove('hidden');
-            gameoverScreen.classList.add('flex');
-            document.getElementById('final-time').textContent = formatTime(state.elapsed);
-            document.getElementById('final-knocks').textContent = state.knocks;
-            if (document.pointerLockElement) document.exitPointerLock();
-        }
+function close() {
+    $("modal").hidden = true;
+}
 
-        function updateHUD() {
-            const p = state.player, g = state.grandma;
-            staminaBar.style.width = `${p.stamina}%`;
-            staminaText.textContent = `${Math.round(p.stamina)}%`;
-            staminaBar.className = p.exhausted
-                ? 'h-full rounded-full bg-red-600 transition-all duration-75'
-                : 'h-full rounded-full bg-gradient-to-r from-amber-600 to-yellow-400 transition-all duration-75';
-            exhaustedBadge.classList.toggle('hidden', !p.exhausted);
-            timerText.textContent = formatTime(state.elapsed);
-            knockCount.textContent = state.knocks;
+function show(title, body, label = "繼續", fn = close) {
 
-            flashStatus.textContent = `${state.flashlightOn ? '開啟' : '關閉'} · ${Math.round(state.battery)}%`;
-            flashStatus.className = state.flashlightOn ? 'font-bold text-amber-300' : 'font-bold text-neutral-500';
+    const panel = $("modalBody");
 
-            if (p.hasBat) {
-                batBadge.textContent = '手持中';
-                batBadge.className = 'rounded px-1.5 py-0.5 text-[10px] font-bold bg-amber-950 text-amber-300 border border-amber-500/60';
-                batDetail.textContent = '左鍵 / 空白鍵：揮棒擊飛阿嬤！';
-            } else if (state.bat.active) {
-                const distBat = Math.hypot(p.x - worldBatGroup.position.x, p.z - worldBatGroup.position.z);
-                batBadge.textContent = '已刷新';
-                batBadge.className = 'rounded px-1.5 py-0.5 text-[10px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-700/50';
-                batDetail.textContent = distBat < 8 ? '棒球棍就在附近！留意微光…' : '搜尋老宅角落紅白膠帶反光處…';
-            } else {
-                batBadge.textContent = '冷卻中';
-                batBadge.className = 'rounded px-1.5 py-0.5 text-[10px] font-bold bg-red-950 text-red-300 border border-red-700/60';
-                batDetail.textContent = `將於 ${formatTime(state.bat.respawnTimer)} 後重新刷新`;
-            }
+    panel.replaceChildren();
 
-            const dBat = Math.hypot(p.x - worldBatGroup.position.x, p.z - worldBatGroup.position.z);
-            const nearBat = !p.hasBat && state.bat.active && dBat < 2.8;
-            pickupHint.classList.toggle('hidden', !nearBat);
-            crosshairEl.classList.toggle('interact', nearBat);
+    const heading = document.createElement("h2");
+    heading.textContent = title;
 
-            if (g.mode === 'stunned' || g.mode === 'knockback') {
-                gStatePill.textContent = '擊飛暈眩!';
-                gStatePill.className = 'rounded-md border border-amber-600/80 bg-amber-950/80 px-2.5 py-0.5 text-[11px] font-bold text-amber-200';
-                statusBanner.classList.remove('hidden');
-                statusBanner.className = 'rounded-lg border border-amber-600/80 bg-amber-950/85 px-5 py-2 text-sm font-bold tracking-widest text-amber-200 shadow-xl backdrop-blur-sm';
-                statusBanner.textContent = `阿嬤倒地暈眩中（${Math.ceil(g.stunTimer)}秒）！快逃！`;
-            } else if (g.mode === 'chase') {
-                gStatePill.textContent = g.enraged ? '暴走追逐中' : '追逐中';
-                gStatePill.className = 'rounded-md border border-red-700/80 bg-red-950/85 px-2.5 py-0.5 text-[11px] font-bold text-red-200 animate-pulse';
-                statusBanner.classList.remove('hidden');
-                statusBanner.className = 'rounded-lg border border-red-800/80 bg-red-950/85 px-5 py-2 text-sm font-bold tracking-widest text-red-200 shadow-xl backdrop-blur-sm animate-pulse';
-                statusBanner.textContent = g.enraged ? '阿嬤暴走爬起來了！快跑！' : '阿嬤發現你了！快跑或揮棒反擊！';
-            } else {
-                gStatePill.textContent = '巡邏中';
-                gStatePill.className = 'rounded-md border border-neutral-700/80 bg-black/75 px-2.5 py-0.5 text-[11px] font-bold text-neutral-300';
-                statusBanner.classList.add('hidden');
-            }
-        }
+    const content = document.createElement("p");
+    content.textContent = body;
 
-        function animate(now) {
-            requestAnimationFrame(animate);
-            const dt = Math.min(0.05, (now - lastTime) / 1000);
-            lastTime = now;
-            update(dt);
-            renderer.render(scene, camera);
-        }
+    const button = document.createElement("button");
+    button.textContent = label;
+    button.onclick = fn;
 
-        window.onload = function () {
-            lastTime = performance.now();
-            animate(lastTime);
-        };
-    </script>
+    panel.append(heading, content, button);
+
+    $("modal").hidden = false;
+}
+
+// =============================
+// 開始遊戲
+// =============================
+
+$("start").onclick = () => {
+
+    started = true;
+
+    $("intro").hidden = true;
+
+    audio();
+    reset();
+};
+
+// =============================
+// 音效開關
+// =============================
+
+$("mute").onclick = () => {
+
+    muted = !muted;
+
+    $("mute").textContent =
+        muted ? "音效 關" : "音效 開";
+
+    if (ambience) {
+        ambience.g.gain.value =
+            muted ? 0 : .024;
+    }
+
+    if (!muted && started) {
+        audio();
+    }
+};
+
+// =============================
+// 暫停
+// =============================
+
+$("pause").onclick = () => {
+
+    if (!started || scaring || complete) return;
+
+    show(
+        "遊戲暫停",
+        "慢慢來。別回頭。",
+        "繼續探索"
+    );
+};
+
+// =============================
+// 遊戲提示
+// =============================
+
+$("hintButton").onclick = () => {
+
+    if (!started || scaring || complete) return;
+
+    if (state.items.some(item => item.id === "key")) {
+
+        say("回到一樓客廳，打開大門。");
+
+    } else {
+
+        say("仔細檢查二樓阿嬤房間的床頭櫃。");
+    }
+};
+
+// =============================
+// 樓層地圖
+// =============================
+
+$("mapButton").onclick = () => {
+
+    if (!started || scaring || complete) return;
+
+    const panel = $("modalBody");
+
+    panel.innerHTML = `
+        <h2>老宅格局</h2>
+
+        <div class="map">
+
+            <small>二樓</small>
+
+            <button disabled id="map-hall">
+                走廊
+            </button>
+
+            <button disabled id="map-bedroom">
+                阿嬤房間
+            </button>
+
+            <small>一樓</small>
+
+            <button disabled id="map-living">
+                客廳
+            </button>
+
+            <button disabled id="map-kitchen">
+                廚房
+            </button>
+
+        </div>
+
+        <button id="closeMap">返回</button>
+    `;
+
+    const current = $("map-" + state.room);
+
+    current.classList.add("current");
+
+    current.textContent += " · 目前位置";
+
+    $("closeMap").onclick = close;
+
+    $("modal").hidden = false;
+};
+
+// =============================
+// 手電筒跟隨滑鼠
+// =============================
+
+$("scene").addEventListener("pointermove", event => {
+
+    const rect =
+        $("scene").getBoundingClientRect();
+
+    const x =
+        (event.clientX - rect.left) / rect.width * 100;
+
+    const y =
+        (event.clientY - rect.top) / rect.height * 100;
+
+    $("light").style.setProperty("--x", x + "%");
+
+    $("light").style.setProperty("--y", y + "%");
+});
+
+// =============================
+// ESC 關閉視窗
+// =============================
+
+document.addEventListener("keydown", event => {
+
+    if (
+        event.key === "Escape" &&
+        !$("modal").hidden
+    ) {
+        close();
+    }
+});
+
+// 初始化
+
+reset();
+
+</script>
+
 </body>
 </html>
